@@ -4,11 +4,11 @@ reg [31:0] in, x, y, z;
 wire [31:0] rotr_out, ch_out, maj_out, sigma0_out, sigma1_out, big_sigma0_out, big_sigma1_out;
 
 // One rotr per amount, 1..31 (slot 0 unused), to catch slice mistakes
-wire [32*32-1:0] rot_bus;
+wire [32*32-1:0] rot_bus;       // 1024 bits: 32 words each holding 32 bits
 genvar gi;
 generate
     for (gi = 1; gi < 32; gi = gi + 1) begin : g_rotr
-        rotr #(.N(gi)) u_rotr (.in(in), .out(rot_bus[gi*32 +: 32]));
+        rotr #(.N(gi)) u_rotr (.in(in), .out(rot_bus[gi*32 +: 32]));    // writes the rotation to its own non-overlapping 32-bit slice
     end
 endgenerate
 
@@ -19,6 +19,7 @@ sigma1          u_sigma1 (.in(in), .out(sigma1_out));
 big_sigma0      u_big_sigma0 (.in(in), .out(big_sigma0_out));
 big_sigma1      u_big_sigma1 (.in(in), .out(big_sigma1_out));
 
+// Helper functions
 function [31:0] rotr_f(input [31:0] v, input integer n);
 rotr_f = (v >> n) | (v << (32 - n));
 endfunction

@@ -23,9 +23,9 @@ module round_core (
     wire [31:0] t2 = S0 + maj_o;
 
     always @(posedge clk) begin
-        if (load)
+        if (load)                               // copies in the hash state
             {a, b, c, d, e, f, g, h} <= h_in;
-        else if (en) begin
+        else if (en) begin                      // driven externally 64 times by the FSM
             h <= g;
             g <= f;
             f <= e;
@@ -37,6 +37,6 @@ module round_core (
         end
     end
 
-    assign out = {a, b, c, d, e, f, g, h};
+    assign out = {a, b, c, d, e, f, g, h};      // output hash state
 
 endmodule
