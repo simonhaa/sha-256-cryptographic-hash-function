@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module sigma1 (
     input [31:0] in,
     output [31:0] out

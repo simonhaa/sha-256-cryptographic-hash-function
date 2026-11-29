@@ -57,8 +57,8 @@ $(BUILD)/%.vvp: $(SIM_DIR)/%.v $(SRCS) | $(BUILD)
 # Run: make run-NAME. Fails the build if the output contains FAIL
 run-%: $(BUILD)/%.vvp
 	@$(VVP) $< | tee $(BUILD)/$*.log
-	@! grep -q FAIL $(BUILD)/$*.log
-
+	@if grep -q FAIL $(BUILD)/$*.log; then exit 1; fi
+	
 # Testbenches that read the trace files need them first
 run-round_core_tb: $(TRACE)
 

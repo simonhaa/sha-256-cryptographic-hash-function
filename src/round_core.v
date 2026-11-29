@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module round_core (
     input wire          clk,
     input wire          load,   // load working variables from h_in
@@ -12,14 +14,14 @@ module round_core (
 
     // Combinational functions for t1 and t2
     wire [31:0] S1, S0, ch_o, maj_o;
-    big_sigma0  u_bs0 (.in(a), out(S0));
-    big_sigma1  u_bs0 (.in(e), out(S1));
-    ch_o        u_ch (.x(e), .y(f), .z(g), .out(ch_o));
-    maj_o       u_maj (.x(a), .y(b), .z(c), .out(maj_o));
+    big_sigma0  u_bs0 (.in(a), .out(S0));
+    big_sigma1  u_bs1 (.in(e), .out(S1));
+    ch          u_ch (.x(e), .y(f), .z(g), .out(ch_o));
+    maj         u_maj (.x(a), .y(b), .z(c), .out(maj_o));
     
     // t1 = h + Σ1(e) + Ch(e,f,g) + K_t + W_t   (mod 2^32 by width)
     // t2 = Σ0(a) + Maj(a,b,c)
-    wire [31:0] t1 = h + S1 + ch_o + k_t + w_t;
+    wire [31:0] t1 = h + S1 + ch_o + k + w;
     wire [31:0] t2 = S0 + maj_o;
 
     always @(posedge clk) begin

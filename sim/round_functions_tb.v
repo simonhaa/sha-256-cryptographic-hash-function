@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module round_functions_tb;
 
 reg [31:0] in, x, y, z;

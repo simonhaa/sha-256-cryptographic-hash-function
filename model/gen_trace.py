@@ -29,14 +29,16 @@ def make_trace(msg):
     return trace
 
 def main():
-    os.makedirs(SIM_DIR, exist_ok=True)
-    for n, msg in enumerate(MESSAGES):
+    os.makedirs(SIM_DIR, exist_ok=True) # creates SIM_DIR if it doesn't exist; does nothing if it does
+    for n, msg in enumerate(MESSAGES):  # gives a counter along with each item: (0, b"abc"), (1, b""), (2, b"a"*55)
         trace = make_trace(msg)
-        path = os.path.join(SIM_DIR, f"trace_{n}.hex")
-        with open(path, "w") as fh:
+        path = os.path.join(SIM_DIR, f"trace_{n}.hex")  # trace output
+        with open(path, "w") as fh:                     # row = (W_t, K_t, a, b, c, d, e, f, g, h)
             for row in trace:
-                fh.write("".join(f"{v:08x}" for v in row) + "\n")
+                # formats one integer as lowercase hex, padded with zeroes to 8 digits & concatenates them
+                fh.write("".join(f"{v:08x}" for v in row) + "\n")   # outputs 80-character line
         print(f"wrote {os.path.normpath(path)}  ({len(msg)}-byte message, {len(trace)} rounds)")
 
 if __name__ == "__main__":
     main()
+    print([f"{v:08x}" for v in make_trace(b"abc")[0]])

@@ -1,4 +1,6 @@
-module big_sigma1 #(parameter N = 2) (
+`timescale 1ns/1ps
+
+module big_sigma1 (
     input [31:0] in,
     output [31:0] out
 );
