@@ -1,4 +1,4 @@
-module sigma_0 (
+module sigma0 (
     input [31:0] in,
     output [31:0] out
 );

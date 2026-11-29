@@ -4,4 +4,5 @@ module rotr (parameter N = 2)(      // N = 2 is a default value
 );
 
     assign out = {in[N-1:0], x[31:N]};
+    
 endmodule
