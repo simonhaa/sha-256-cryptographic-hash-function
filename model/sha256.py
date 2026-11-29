@@ -37,7 +37,7 @@ PRIMES = first_primes(64)
 # Multiplying by 2**32 shifts everything 32 places to the left
 H_INIT = [int((p ** 0.5 % 1) * 2**32) for p in PRIMES[:8]]
 
-# First 64 bits of the fractional parts of the cube root of the first 64 prime numbers
+# First 32 bits of the fractional parts of the cube root of the first 64 prime numbers
 K = [int((p ** (1/3) % 1) * 2**32) for p in PRIMES]
 
 # Padded message must be a multiple of 512 bits (total of 64 bytes)
@@ -49,7 +49,7 @@ def pad(msg: bytes) -> bytes:
     msg += b'\x00' * ((56 - len(msg)) % 64) # appends '0' bytes until length is 56 (mod 64 because there needs to be 8 bytes for the length field)
     return msg + bit_len.to_bytes(8, 'big') # 64-bit block equal to the number l (original length of msg)
 
-def sha256(msg: bytes) -> bytes:
+def sha256(msg: bytes, trace=None) -> bytes:
     H = H_INIT[:] # copy of H_INIT
     data = pad(msg) # pads the message
     # off takes the values 0, 64, 128, ...
@@ -77,7 +77,10 @@ def sha256(msg: bytes) -> bytes:
             d, c, b = c, b, a
             a = (t1 + t2) & MASK
             # Use to check against simulation waveform
-            print(i, [f"{v:08x}" for v in (a, b, c, d, e, f, g, h)])
+            # print(i, [f"{v:08x}" for v in (a, b, c, d, e, f, g, h)])
+            # Record this round for the Verilog testbench (round_core_tb)
+            if trace is not None:
+                trace.append((w[i], K[i], a, b, c, d, e, f, g, h))
 
         # After 64 rounds, adds the working variables back into the old hash state
         # zip pairs up x (old H[j]) and y (matching working variable)
@@ -87,6 +90,7 @@ def sha256(msg: bytes) -> bytes:
     return b''.join(x.to_bytes(4, 'big') for x in H)
 
 # Verify against the standard library
-for m in [b"", b"abc", b"a" * 55, b"a" * 56, b"a" * 64, b"a" * 1000]:
-    assert sha256(m) == hashlib.sha256(m).digest(), m
-print(sha256(b"abc").hex())
+if __name__ == "__main__":
+    for m in [b"", b"abc", b"a" * 55, b"a" * 56, b"a" * 64, b"a" * 1000]:
+        assert sha256(m) == hashlib.sha256(m).digest(), m
+    print(sha256(b"abc").hex())

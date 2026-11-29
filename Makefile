@@ -1,36 +1,66 @@
-SRC_DIR := src
-SIM_DIR := sim
-BUILD   := build
+# ---------- Paths ----------
+SRC_DIR   := src
+SIM_DIR   := sim
+MODEL_DIR := model
+BUILD     := build
 
-# Design files. Add new modules here as you write them.
+# ---------- Tools ----------
+IVERILOG := iverilog
+VVP      := vvp
+PYTHON   ?= python3          # on Windows: make PYTHON=python
+IVFLAGS  := -g2005 -Wall
+
+# ---------- Files ----------
+# Design files (add new modules here; leave out unfinished ones like sha256.v)
 SRCS := $(SRC_DIR)/rotr.v \
         $(SRC_DIR)/ch.v \
         $(SRC_DIR)/maj.v \
         $(SRC_DIR)/sigma0.v \
         $(SRC_DIR)/sigma1.v \
         $(SRC_DIR)/big_sigma0.v \
-        $(SRC_DIR)/big_sigma1.v
+        $(SRC_DIR)/big_sigma1.v \
+        $(SRC_DIR)/round_core.v
 
-IVERILOG := iverilog
-IVFLAGS  := -g2005 -Wall
+# Testbenches: sim/<name>.v, run with "make run-<name>"
+TBS := round_functions_tb round_core_tb
 
-.PHONY: test clean
+# Python-generated test data
+MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py
+TRACE    := $(SIM_DIR)/trace_0.hex
+
+.DEFAULT_GOAL := test
+.PHONY: test traces clean help
 .SECONDARY:
 
-# Default: run the round-function testbench
-test: run-round_functions_tb
+# ---------- Targets ----------
+help:
+	@echo "make              run all testbenches"
+	@echo "make run-<tb>     run one testbench (e.g. run-round_core_tb)"
+	@echo "make traces       regenerate Python trace files"
+	@echo "make clean        delete build output and traces"
 
-# Create the build folder
+test: $(addprefix run-,$(TBS))
+
+traces: $(TRACE)
+
+# One run of gen_trace.py writes all trace_N.hex files
+$(TRACE): $(MODEL_PY)
+	$(PYTHON) $(MODEL_DIR)/gen_trace.py
+
 $(BUILD):
 	mkdir -p $(BUILD)
 
-# Compile any testbench: build/NAME.vvp from sim/NAME.v plus all design files
+# Compile: build/NAME.vvp from sim/NAME.v plus all design files
 $(BUILD)/%.vvp: $(SIM_DIR)/%.v $(SRCS) | $(BUILD)
 	$(IVERILOG) $(IVFLAGS) -o $@ $< $(SRCS)
 
-# Run a compiled testbench: make run-NAME
+# Run: make run-NAME. Fails the build if the output contains FAIL
 run-%: $(BUILD)/%.vvp
-	vvp $<
+	@$(VVP) $< | tee $(BUILD)/$*.log
+	@! grep -q FAIL $(BUILD)/$*.log
+
+# Testbenches that read the trace files need them first
+run-round_core_tb: $(TRACE)
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD) $(SIM_DIR)/trace_*.hex

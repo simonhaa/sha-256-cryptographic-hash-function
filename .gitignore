@@ -12,3 +12,7 @@ a.out
 
 # Python
 __pycache/
+__pycache__/
+
+# Trace files
+sim/trace_*.hex
