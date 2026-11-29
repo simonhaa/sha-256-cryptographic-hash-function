@@ -1,10 +1,9 @@
-module big_sigma1 (
-    input clk,
+module big_sigma1 #(parameter N = 2) (
     input [31:0] in,
     output [31:0] out
 );
 
-    reg [31:0] r_out6, r_out11, r_out25;
+    wire [31:0] r_out6, r_out11, r_out25;
 
     rotr #(.N(6)) r6 (.in(in), .out(r_out6));
     rotr #(.N(11)) r11 (.in(in), .out(r_out11));
