@@ -1,0 +1,14 @@
+build/
+
+# Waveform dumps
+*.vcd
+*.fst
+
+*.vvp
+a.out
+
+# mac
+.DS_Store
+
+# Python
+__pycache/
