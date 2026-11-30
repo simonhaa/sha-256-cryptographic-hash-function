@@ -18,7 +18,7 @@ module message_schedule (
     // only the elements in the window are changing (shifting)
     wire [31:0] s0, s1;                     // outputs of the lowercase sigma functions
     sigma0 u_s0 (.in(win[1]),  .out(s0));   // s0 = sigma0(w_(t+1)), the "t-15" term for the new word
-    sigma1 u_s1 (.in(win[14]), .out(s1));   // s1 = sigma0(w_(t+14)), the "t-2" term for the new word
+    sigma1 u_s1 (.in(win[14]), .out(s1));   // s1 = sigma1(w_(t+14)), the "t-2" term for the new word
 
     wire [31:0] w_new = s1 + win[9] + s0 + win[0]; // W_(t+16) = s1 + W_(t+9) + s0 + W_t; 32-bit width gives mod 2^32
 
