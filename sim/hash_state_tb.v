@@ -33,7 +33,7 @@ hash_state dut (
 always #5 clk = ~clk;
 
 // Checking
-task check(input [8*12-1:0] name, input [255:0] exp);
+task check(input [255:0] exp, input [8*12-1:0] name);
     begin
         if (h === exp)
             $display("PASS: %0s", name);
