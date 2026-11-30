@@ -1,8 +1,15 @@
 """Write per-round SHA-256 traces for the round_core testbench.
+For each message in MESSAGES, it calls the sha256(msg, trace) from sha256.py. 
+Passing the trace list makes the model append one entry per round.
 
-Each line of sim/trace_N.hex is one round, as 10 words of 8 hex digits
-with no spaces:  W_t  K_t  a  b  c  d  e  f  g  h
-where a..h are the working variables AFTER round t.
+This script checks the model's digest against Python's hashlib—essentially comparing our model with a known, correct one 
+
+What it actually does:
+- checks that there are exactly 64 entries (meaning the message fits in one block)
+    - messages are limited to 55 bytes
+- writes sim/trace_N.hex
+    - each line is one round: 10 words of 8 hex digits with no spaces
+        - {w_t, k_t, a, b, c, d, e, f, g, h}, where {a, ..., h} are the working variables after round t
 """
 
 import hashlib

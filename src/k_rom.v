@@ -5,6 +5,7 @@ module k_rom (
     output reg [31:0] k             // k_t
 );
 
+// Hardcoded K constants
 always @(*) begin
     case (round)
         6'd0 : k = 32'h428a2f98;
