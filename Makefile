@@ -19,10 +19,11 @@ SRCS := $(SRC_DIR)/rotr.v \
         $(SRC_DIR)/sigma1.v \
         $(SRC_DIR)/big_sigma0.v \
         $(SRC_DIR)/big_sigma1.v \
-        $(SRC_DIR)/round_core.v
+        $(SRC_DIR)/round_core.v \
+		$(SRC_DIR)/message_schedule.v
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
-TBS := round_functions_tb round_core_tb
+TBS := round_functions_tb round_core_tb message_schedule_tb
 
 # Python-generated test data
 MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py
@@ -61,6 +62,7 @@ run-%: $(BUILD)/%.vvp
 	
 # Testbenches that read the trace files need them first
 run-round_core_tb: $(TRACE)
+run-message_schedule_tb: $(TRACE)
 
 clean:
 	rm -rf $(BUILD) $(SIM_DIR)/trace_*.hex
