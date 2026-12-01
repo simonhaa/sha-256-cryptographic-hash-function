@@ -1,5 +1,7 @@
 # ---------- Paths ----------
 SRC_DIR   := src
+FUNC_DIR  := $(SRC_DIR)/round_functions
+
 SIM_DIR   := sim
 MODEL_DIR := model
 BUILD     := build
@@ -12,13 +14,7 @@ IVFLAGS  := -g2005 -Wall
 
 # ---------- Files ----------
 # Design files (add new modules here; leave out unfinished ones like sha256.v)
-SRCS := $(SRC_DIR)/rotr.v \
-        $(SRC_DIR)/ch.v \
-        $(SRC_DIR)/maj.v \
-        $(SRC_DIR)/sigma0.v \
-        $(SRC_DIR)/sigma1.v \
-        $(SRC_DIR)/big_sigma0.v \
-        $(SRC_DIR)/big_sigma1.v \
+SRCS := $(wildcard $(FUNC_DIR)/*.v) \
         $(SRC_DIR)/round_core.v \
 		$(SRC_DIR)/message_schedule.v \
 		$(SRC_DIR)/k_rom.v \
