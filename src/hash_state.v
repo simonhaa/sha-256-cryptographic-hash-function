@@ -7,7 +7,7 @@ module hash_state (
     input  wire         rst,        // active-high synchronous reset: H <= H_INIT
     input  wire         init,       // H <= H_INIT (start of a new message)
     input  wire         update,     // H <= H + work (end of a block)
-    input  wire [255:0] work,       // {a, b, c, d, e, f, g, h} after round 63
+    input  wire [255:0] work,       // working variables: {a, b, c, d, e, f, g, h} after round 63
     output wire [255:0] h           // digest
 );
 

@@ -4,14 +4,19 @@
 // byte_valid, with last on the final byte. For an empty message pulse start
 // with last=1 and byte_valid=0, or assert last alone while ready.
 module sha256 (
-    input wire clk, rst, start,
-    input wire [7:0] byte_in,
-    input wire byte_valid, last,
-    output wire ready, done,
-    output wire [255:0] digest
+    input wire              clk, 
+    input wire              rst, 
+    input wire              start,
+    input wire [7:0]        byte_in,
+    input wire              byte_valid, 
+    input wire              last,
+    output wire             ready, 
+    output wire             done,
+    output wire [255:0]     digest
 );
     localparam IDLE=0, RECEIVE=1, MARK=2, ZEROS=3, LENGTH=4,
                LOAD=5, ROUNDS=6, UPDATE=7, COMPLETE=8;
+               
     reg [3:0] state, resume_state;
     reg [5:0] used, round_index;
     reg [63:0] bit_length;

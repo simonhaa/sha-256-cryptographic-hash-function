@@ -18,7 +18,8 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
         $(SRC_DIR)/round_core.v \
 		$(SRC_DIR)/message_schedule.v \
 		$(SRC_DIR)/k_rom.v \
-		$(SRC_DIR)/hash_state.v $(SRC_DIR)/sha256.v
+		$(SRC_DIR)/hash_state.v \
+		$(SRC_DIR)/sha256.v
 
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
