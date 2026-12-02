@@ -1,7 +1,9 @@
+`timescale 1ns/1ps
+
 module padding (
-    input wire [439:0] message,
-    input wire [5:0] message_length,
-    output reg [511:0] padded_block
+    input wire [439:0]  message,
+    input wire [5:0]    message_length,
+    output reg [511:0]  padded_block
 );
 
     integer i;

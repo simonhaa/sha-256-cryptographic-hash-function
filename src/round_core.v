@@ -4,9 +4,9 @@ module round_core (
     input wire          clk,
     input wire          load,   // load working variables from h_in
     input wire          en,     // advance one round
-    input wire [255:0]  h_in,   // {H0, H1, ..., H7}, H0 is the top bit (big-endian)
-    input wire [31:0]   w,      // W_t for this round
-    input wire [31:0]   k,      // k_t for this round
+    input wire [255:0]  h_in,   // {H0, H1, ..., H7}, H0 is the top bit (big-endian) (initialized from hash state)
+    input wire [31:0]   w,      // W_t for this round (calculated from the message schedule)
+    input wire [31:0]   k,      // k_t for this round (hardcoded constants)
     output [255:0]      out     // {a, b, c, d, e, f, g, h}
 );
 
