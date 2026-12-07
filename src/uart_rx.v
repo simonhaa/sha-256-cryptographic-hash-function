@@ -10,7 +10,7 @@ module uart_rx #(
 );
 
 // Two flip-flop synchronizer (prevent metastability for an incoming async source)
-reg rx_s1 = 1'b1, rx_s2 = 1'b1;
+(* ASYNC_REG = "TRUE" *) reg rx_s1 = 1'b1, rx_s2 = 1'b1;
 always @(posedge clk) begin
     rx_s1 <= rx_line;
     rx_s2 <= rx_s1;
@@ -23,9 +23,9 @@ localparam DATA = 2;                    // reading the 8 data bits
 localparam STOP = 3;                    // checking the stop bit
 
 reg [2:0]                       state = IDLE;
-reg [$clog(CLKS_PER_BIT) : 0]   clk_cnt = 0;
+reg [$clog2(CLKS_PER_BIT)-1:0]  clk_cnt = 0;
 reg [2:0]                       bit_idx = 0;
-reg [3:0]                       rx_buf = 0;
+reg [7:0]                       rx_buf = 0;
 
 always @(posedge clk) begin
     rx_valid <= 1'b0;   // one cycle
@@ -43,7 +43,7 @@ always @(posedge clk) begin
             START: begin
                 if (clk_cnt == CLKS_PER_BIT/2 - 1) begin    // waits half a bit time (since middle is most stable)
                     clk_cnt <= 0;
-                    if (rx_s1 == 1'b0) begin
+                    if (rx_s2 == 1'b0) begin
                         bit_idx <= 0;
                         state <= DATA;
                     end else state <= IDLE;                 // noise filter

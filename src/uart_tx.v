@@ -40,8 +40,9 @@ always @(posedge clk) begin
             START: begin
                 tx_line <= 1'b0;
                 if (clk_cnt == CLKS_PER_BIT - 1) begin
+                    clk_cnt <= 0;
                     bit_idx <= 0;
-                    state <= DATA:
+                    state <= DATA;
                 end else
                     clk_cnt <= clk_cnt + 1;
             end
