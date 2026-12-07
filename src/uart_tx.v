@@ -1,3 +1,13 @@
+`timescale 1ns/1ps
+
+// 8N1 UART: 8-bit data, no parity, and 1 stop bit
+// The transmission works as follows: the tx_line idles HIGH until the start bit comes
+// tx_line drops LOW, beginning the data transmission, where tx_line is loaded with each data bit
+// sent LSB first.
+// tx_busy goes HIGH the cycle after tx_start is accepted and stays HIGH
+// through the start, data and stop bits. It drops LOW at the end of the stop
+// bit and stays LOW while idle. The SHA top module only starts a new byte
+// when tx_busy is LOW.
 module uart_tx #(
     parameter CLKS_PER_BIT = 868    // 100 MHz / 115200 Baud = 868
 )(
@@ -15,7 +25,7 @@ localparam  START = 1;              // drive TX LOW for one bit time to mark the
 localparam  DATA = 2;               // shift out the 8 bits one at a time, LSB first
 localparam  STOP = 3;               // drive TX HIGH for one bit time as the stop bit
 
-reg [2:0]                       state = IDLE;
+reg [1:0]                       state = IDLE;
 reg [$clog2(CLKS_PER_BIT) : 0]  clk_cnt = 0;    // tells you how many bits you need to count that high
 reg [2:0]                       bit_idx = 0;
 reg [7:0]                       tx_buf = 0;     // holds private copy of the byte being sent
@@ -33,15 +43,17 @@ always @(posedge clk) begin
                 clk_cnt <= 0;
                 if (tx_start) begin
                     tx_buf <= tx_data;
-                    tx_busy <= 1'b1;
+                    tx_busy <= 1'b1;        // raise busy flag
                     state <= START;
                 end
             end
+            // one clock cycle
             START: begin
                 tx_line <= 1'b0;
                 if (clk_cnt == CLKS_PER_BIT - 1) begin
+                    clk_cnt <= 0;
                     bit_idx <= 0;
-                    state <= DATA:
+                    state <= DATA;
                 end else
                     clk_cnt <= clk_cnt + 1;
             end
@@ -50,6 +62,7 @@ always @(posedge clk) begin
             // TX_line is driven with the current bit of the saved byte, and stays the same for
             // the whole bit time, so the line is steady
             // State lasts 8 x 868 = 6944 cycles total, LSB first
+            // 8 clock cycles
             DATA: begin
                 tx_line <= tx_buf[bit_idx];                 // LSB first
                 if (clk_cnt == CLKS_PER_BIT - 1) begin      // wait one bit
@@ -58,6 +71,7 @@ always @(posedge clk) begin
                     else bit_idx <= bit_idx + 1;
                 end else clk_cnt <= clk_cnt + 1;
             end
+            // one clock cycle
             STOP: begin
                 tx_line <= 1'b1;        // stop bit is high
                 if (clk_cnt == CLKS_PER_BIT - 1) begin

@@ -20,11 +20,13 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
 		$(SRC_DIR)/k_rom.v \
 		$(SRC_DIR)/hash_state.v \
 		$(SRC_DIR)/padding.v \
-		$(SRC_DIR)/sha256.v
+		$(SRC_DIR)/sha256.v \
+		$(SRC_DIR)/uart_tx.v \
+		$(SRC_DIR)/uart_rx.v
 
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
-TBS := round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb
+TBS := round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb uart_tb
 
 # Python-generated test data
 MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py

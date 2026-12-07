@@ -1,4 +1,8 @@
-// 8N1 UART receiver, samples each bit in the middle
+`timescale 1ns/1ps
+
+// 8N1 UART: 8-bit data, no parity, and 1 stop bit
+// Samples each bit in the middle
+
 module uart_rx #(
     parameter CLKS_PER_BIT = 868        // 100 MHz / 115200 Baud = 868
 )(
@@ -22,8 +26,8 @@ localparam START = 1;                   // checking the start bit
 localparam DATA = 2;                    // reading the 8 data bits
 localparam STOP = 3;                    // checking the stop bit
 
-reg [2:0]                       state = IDLE;
-reg [$clog(CLKS_PER_BIT) : 0]   clk_cnt = 0;
+reg [1:0]                       state = IDLE;
+reg [$clog2(CLKS_PER_BIT) : 0]   clk_cnt = 0;
 reg [2:0]                       bit_idx = 0;
 reg [3:0]                       rx_buf = 0;
 
