@@ -1,8 +1,8 @@
 module uart_tx #(
-    parameter CLKS_PER_BIT = 868    // 100 MHz / 115200 Baud
+    parameter CLKS_PER_BIT = 868    // 100 MHz / 115200 Baud = 868
 )(
     input wire          clk,
-    input wire          rst,
+    input wire          rst,                // active high sync reset
     input wire          tx_start,           // start flag
     input wire [7:0]    tx_data,            // input data
     output reg          tx_line = 1'b1,     // idle HIGH immediately
@@ -15,11 +15,10 @@ localparam  START = 1;              // drive TX LOW for one bit time to mark the
 localparam  DATA = 2;               // shift out the 8 bits one at a time, LSB first
 localparam  STOP = 3;               // drive TX HIGH for one bit time as the stop bit
 
-reg [2:0] state = IDLE;
-reg [$clog2(CLKS_PER_BIT):0] clk_cnt = 0;   // tells you how many bits you need to count that high
-                                            // clk_cnt counts up from 0 to CLKS_PER_BIT - 1
-reg [2:0] bit_idx = 0;
-reg [7:0] tx_buf = 0;                       // holds private copy of the byte being sent
+reg [2:0]                       state = IDLE;
+reg [$clog2(CLKS_PER_BIT) : 0]  clk_cnt = 0;    // tells you how many bits you need to count that high
+reg [2:0]                       bit_idx = 0;
+reg [7:0]                       tx_buf = 0;     // holds private copy of the byte being sent
 
 always @(posedge clk) begin
     if (rst) begin

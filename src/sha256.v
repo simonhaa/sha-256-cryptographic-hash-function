@@ -12,7 +12,7 @@
 
 module sha256 (
     input wire              clk, 
-    input wire              rst, 
+    input wire              rst,            // active high sync reset
     input wire              start,
     input wire [7:0]        byte_in,        
     input wire              byte_valid, 
