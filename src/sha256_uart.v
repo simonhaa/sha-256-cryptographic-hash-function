@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Request: opcode (01=SHA, 02=HMAC), 16-bit key length, 16-bit message
+// Request: opcode (01=SHA, 02=HMAC, 03=Merkle), 16-bit key length, 16-bit message
 // length. Lengths are big-endian. For each 06 credit, the host sends up to
 // 16 bytes (exactly min(16, bytes left in this field)). Key precedes message.
 // Success: 00 + 32 digest bytes, most significant first. Bad header: 15.
@@ -26,11 +26,16 @@ module sha256_uart #(
 
     wire [7:0] rx_data;
     wire rx_valid, tx_busy;
-    wire key_ready, msg_ready, done;
+    wire key_ready, msg_ready, hash_done;
+    wire merkle_mode = opcode == 3;
+    wire merkle_ready, merkle_done, merkle_hash_start, merkle_hash_valid, merkle_hash_last;
+    wire [7:0] merkle_hash_byte;
     wire [255:0] digest;
-    wire field_ready = key_field ? key_ready : msg_ready;
+    wire field_ready = merkle_mode ? merkle_ready : (key_field ? key_ready : msg_ready);
+    wire done = merkle_mode ? merkle_done : hash_done;
     wire payload = state == STREAM_CHUNK;
     wire empty_field = state == REQUEST_CHUNK && remaining == 0;
+    wire payload_last = empty_field || (payload && remaining == 1);
 
     uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) receiver (
         .clk(clk), .rst(rst), .rx_line(rx_line), .rx_data(rx_data), .rx_valid(rx_valid)
@@ -50,11 +55,21 @@ module sha256_uart #(
         .tx_line(tx_line), .tx_busy(tx_busy)
     );
 
+    sha256_merkle tree (
+        .clk(clk), .rst(rst), .start(merkle_mode && state == START_ENGINE),
+        .byte_in(chunk[chunk_index]), .byte_valid(payload), .last(payload_last),
+        .ready(merkle_ready), .done(merkle_done),
+        .hash_start(merkle_hash_start), .hash_byte(merkle_hash_byte),
+        .hash_valid(merkle_hash_valid), .hash_last(merkle_hash_last),
+        .hash_ready(msg_ready), .hash_done(hash_done), .hash_digest(digest)
+    );
     sha256_engine engine (
-        .clk(clk), .rst(rst), .start(state == START_ENGINE), .hmac_mode(opcode == 2),
-        .byte_in(chunk[chunk_index]), .byte_valid(payload),
-        .last(empty_field || (payload && remaining == 1)),
-        .key_ready(key_ready), .msg_ready(msg_ready), .busy(), .done(done), .digest(digest)
+        .clk(clk), .rst(rst), .hmac_mode(opcode == 2),
+        .start(merkle_mode ? merkle_hash_start : state == START_ENGINE),
+        .byte_in(merkle_mode ? merkle_hash_byte : chunk[chunk_index]),
+        .byte_valid(merkle_mode ? merkle_hash_valid : payload),
+        .last(merkle_mode ? merkle_hash_last : payload_last),
+        .key_ready(key_ready), .msg_ready(msg_ready), .busy(), .done(hash_done), .digest(digest)
     );
 
     always @(posedge clk) begin
@@ -82,7 +97,7 @@ module sha256_uart #(
                 state <= CHECK_HEADER;
             end
             CHECK_HEADER: begin
-                if ((opcode == 1 && key_length == 0) || opcode == 2)
+                if (((opcode == 1 || merkle_mode) && key_length == 0) || opcode == 2)
                     state <= START_ENGINE;
                 else
                     state <= SEND_ERROR;

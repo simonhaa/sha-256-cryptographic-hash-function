@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ecefe9">
+  <title>Hashbench · Digest workbench</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell nav">
+      <div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Hashbench</div>
+      <div class="connection">
+        <span id="board-state" class="connection-state"><i class="led"></i><span>Board offline</span></span>
+        <button id="connect" type="button" class="outline">Connect board</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Digest workbench<span aria-hidden="true">.</span></h1>
+      <p>Compute a hash in your browser or verify a result from your FPGA.</p>
+    </div>
+    <div class="workspace">
+      <form id="workbench" class="panel input-panel">
+        <div class="section-title"><h2>Input</h2><span class="corner" aria-hidden="true"></span></div>
+        <fieldset class="algorithms">
+          <legend>Algorithm</legend>
+          <div class="mode-options">
+            <label><input checked type="radio" name="mode" value="sha256"><span>SHA-256</span></label>
+            <label><input type="radio" name="mode" value="hmac"><span>HMAC-SHA-256</span></label>
+            <label><input type="radio" name="mode" value="merkle"><span>Merkle-256</span></label>
+          </div>
+        </fieldset>
+        <div id="message-field" class="field">
+          <div class="field-head"><h3>Message</h3>
+            <div class="source-options" role="group" aria-label="Message input type">
+              <button type="button" data-field="message" data-source="text" aria-pressed="true">Text</button>
+              <button type="button" data-field="message" data-source="file" aria-pressed="false">File</button>
+            </div>
+          </div>
+          <textarea id="message-text" aria-label="Message text" spellcheck="false">abc</textarea>
+          <div class="file-picker" id="message-file-wrap" hidden><label for="message-file">Choose a message file</label>
+            <input id="message-file" type="file">
+          </div>
+          <div class="field-foot"><span id="message-format">UTF-8</span><span id="message-size">3 bytes</span></div>
+        </div>
+        <div id="key-field" class="field" hidden>
+          <div class="field-head"><h3>Key</h3>
+            <div class="source-options" role="group" aria-label="Key input type">
+              <button type="button" data-field="key" data-source="text" aria-pressed="true">Text</button>
+              <button type="button" data-field="key" data-source="file" aria-pressed="false">File</button>
+            </div>
+          </div>
+          <textarea id="key-text" rows="2" aria-label="Key text" spellcheck="false" placeholder="Enter a key"></textarea>
+          <div class="file-picker" id="key-file-wrap" hidden><label for="key-file">Choose a key file</label>
+            <input id="key-file" type="file">
+          </div>
+          <div class="field-foot"><span id="key-format">UTF-8</span><span id="key-size">0 bytes</span></div>
+        </div>
+        <div class="form-actions">
+          <div class="execution"><label for="execution">Compute on</label><select id="execution">
+            <option value="browser">Browser reference</option><option value="board" disabled>FPGA board</option>
+          </select></div>
+          <button class="primary" id="compute" type="submit">Compute digest</button>
+        </div>
+        <p id="notice" class="notice" role="status" hidden></p>
+      </form>
+      <section class="panel output-panel" aria-labelledby="output-heading">
+        <div class="section-title"><h2 id="output-heading">Digest output</h2><span class="width-tag">256 bits</span></div>
+        <div class="signal">
+          <div class="signal-caption"><span>Bit pattern</span><span class="signal-key"><i></i>1 <i></i>0</span></div>
+          <div id="bit-grid" class="bit-grid" aria-hidden="true"></div>
+        </div>
+        <div class="hex-head"><span>Hexadecimal</span><button id="copy" type="button" disabled><span aria-hidden="true" class="copy-icon"></span><span id="copy-label">Copy hex</span></button></div>
+        <output id="digest" class="digest" aria-label="Computed digest"></output>
+        <div class="result-meta">
+          <div><span>Algorithm</span><strong id="result-mode">—</strong></div>
+          <div><span>Computed on</span><strong id="result-source">—</strong></div>
+        </div>
+        <p id="result-state" class="result-state" role="status">Waiting for input</p>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

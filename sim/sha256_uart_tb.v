@@ -10,7 +10,7 @@ module sha256_uart_tb;
 
     // Host-side 8N1 decoder runs continuously. The FPGA can start its
     // reply before the host has finished transmitting its last stop bit.
-    reg [7:0] replies [0:255];
+    reg [7:0] replies [0:511];
     integer received = 0, consumed = 0, bit_pos;
     reg [7:0] captured;
     always begin
@@ -82,6 +82,7 @@ module sha256_uart_tb;
         rst = 0;
         header(8'hff, 0, 0); expect_byte(8'h15);
         header(1, 1, 0); expect_byte(8'h15);
+        header(3, 1, 1); expect_byte(8'h15);
 
         // Raw binary request. 257 tests the high length byte, full chunks,
         // a final short chunk, and repeated SHA block boundaries.
@@ -104,10 +105,30 @@ module sha256_uart_tb;
         end
         expect_digest(256'h60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54);
 
+        // Abort after the first complete Merkle leaf and one byte of the
+        // next UART credit. A new frame must start with a clean tree.
+        header(3, 0, 513);
+        for (i=0; i<257; i=i+1) begin
+            if (i%16 == 0) expect_byte(8'h06);
+            send_byte(i);
+        end
+        rst = 1;
+        repeat (4) @(negedge clk);
+        rst = 0;
+        header(3, 0, 513);
+        for (i=0; i<513; i=i+1) begin
+            if (i%16 == 0) expect_byte(8'h06);
+            send_byte(37*i+11+(i>>8));
+        end
+        // Three leaves (256, 256, 1); the final leaf is promoted once.
+        expect_digest(256'he1a22bfb8dc8683bf824d325141bc1b724f2f6cf70a3b60b95ab998576098e24);
+        header(3, 0, 0);
+        expect_digest(256'h6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d);
+
         header(2, 0, 0);
         expect_digest(256'hb613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad);
-        $display("PASS sha256_uart_tb: 3 complete digest replies and 2 invalid headers");
+        $display("PASS sha256_uart_tb: 5 complete digest replies, 3 invalid headers, 1 reset abort");
         $finish;
     end
-    initial begin #2000000; $display("FAIL UART timeout"); $finish; end
+    initial begin #3000000; $display("FAIL UART timeout"); $finish; end
 endmodule

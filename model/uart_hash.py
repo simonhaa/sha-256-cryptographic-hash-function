@@ -1,4 +1,4 @@
-"""Send a binary SHA-256 or HMAC-SHA-256 request to the FPGA over UART."""
+"""Compute SHA-256, HMAC-SHA-256, or a Merkle root on the FPGA over UART."""
 
 import argparse
 import hashlib
@@ -36,9 +36,23 @@ def expect_status(port, expected):
         raise ValueError(f"unexpected UART status 0x{value:02x}, expected 0x{expected:02x}")
 
 
-def request_digest(port, message, key=None):
+def merkle_root(message):
+    leaves = [hashlib.sha256(b"\x00" + message[i:i + 256]).digest()
+              for i in range(0, max(1, len(message)), 256)]
+    while len(leaves) > 1:
+        parents = [hashlib.sha256(b"\x01" + leaves[i] + leaves[i + 1]).digest()
+                   for i in range(0, len(leaves) - 1, 2)]
+        if len(leaves) % 2:
+            parents.append(leaves[-1])
+        leaves = parents
+    return leaves[0]
+
+
+def request_digest(port, message, key=None, *, merkle=False):
     """Return the binary FPGA digest. An empty key selects HMAC as well."""
-    opcode = 0x01 if key is None else 0x02
+    if merkle and key is not None:
+        raise ValueError("Merkle mode requires a zero key length and no key file")
+    opcode = 0x03 if merkle else (0x01 if key is None else 0x02)
     key_bytes = b"" if key is None else key
     if max(len(key_bytes), len(message)) > MAX_FIELD:
         raise ValueError(f"each UART field is limited to {MAX_FIELD} bytes")
@@ -55,7 +69,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port", help="serial port, e.g. COM3 or /dev/ttyUSB0")
     parser.add_argument("message", type=Path, help="binary message file")
-    parser.add_argument("--key", type=Path, help="binary key file to select HMAC-SHA-256")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--key", type=Path, help="binary key file to select HMAC-SHA-256")
+    modes.add_argument("--merkle", action="store_true", help="compute the FPGA's 256-byte-chunk Merkle root")
     parser.add_argument("--baud", type=int, default=115200, help="baud rate (default 115200)")
     parser.add_argument("--timeout", type=float, default=2.0, help="I/O timeout in seconds (default 2)")
     parser.add_argument("--verify", action="store_true", help="check the returned digest against Python")
@@ -70,10 +86,14 @@ def main():
         except ImportError:
             parser.exit(1, "Install pySerial with: python -m pip install pyserial\n")
         with serial.Serial(args.port, args.baud, timeout=args.timeout, write_timeout=args.timeout) as port:
-            digest = request_digest(port, message, key)
+            digest = request_digest(port, message, key, merkle=args.merkle)
         if args.verify:
-            expected = (hashlib.sha256(message).digest() if key is None else
-                        hmac.digest(key, message, "sha256"))
+            if args.merkle:
+                expected = merkle_root(message)
+            elif key is not None:
+                expected = hmac.digest(key, message, "sha256")
+            else:
+                expected = hashlib.sha256(message).digest()
             if digest != expected:
                 raise ValueError(f"digest mismatch: FPGA {digest.hex()}, Python {expected.hex()}")
         print(digest.hex())
