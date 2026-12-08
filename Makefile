@@ -23,10 +23,12 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
 		$(SRC_DIR)/sha256.v \
 		$(SRC_DIR)/uart_tx.v \
 		$(SRC_DIR)/uart_rx.v
+		$(SRC_DIR)/uart_loopback.v \
+        $(SRC_DIR)/uart_wrapper.v
 
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
-TBS := 	round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb uart_tx_tb uart_rx_tb
+TBS := 	round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb uart_tx_tb uart_rx_tb tx_tb rx_tb loopback_tb
 
 # Python-generated test data
 MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py
@@ -56,7 +58,8 @@ $(BUILD):
 
 # Compile: build/NAME.vvp from sim/NAME.v plus all design files
 $(BUILD)/%.vvp: $(SIM_DIR)/%.v $(SRCS) | $(BUILD)
-	$(IVERILOG) $(IVFLAGS) -o $@ $< $(SRCS)
+	//$(IVERILOG) $(IVFLAGS) -o $@ $< $(SRCS)
+	$(IVERILOG) $(IVFLAGS) -s $* -o $@ $< $(SRCS)
 
 # Run: make run-NAME. Fails the build if the output contains FAIL
 run-%: $(BUILD)/%.vvp
