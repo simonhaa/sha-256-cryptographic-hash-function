@@ -33,6 +33,7 @@ module uart_tb;
 
     // ---------------- Monitor: an independent receiver on tx_line ----------------
     integer   mon_count = 0;        // how many frames the monitor has decoded so far
+    // frames are the start bit, data bits, and stop bit
     reg [7:0] mon_log [0:255];      // an array of 256 bytes
     reg [7:0] mon_byte;             // collects bits while one frame is being decoded
     integer   k;
@@ -118,18 +119,18 @@ module uart_tb;
     // Send one byte, then check the decoded byte and the tx_busy length.
     task check_byte;
         input [7:0] b;
-        integer before;
+        integer start_count;
         begin
-            before = mon_count;         // remembers how many frames we had
+            start_count = mon_count;         // remembers how many frames we had
             send(b);                    // tells uart_tx to send byte b
             wait_idle;                  // wait for the frame to finish
-            if (mon_count != before + 1) begin
+            if (mon_count != start_count + 1) begin
                 $display("ERROR %0t: sent 0x%02h, monitor saw %0d frame(s)",
-                         $time, b, mon_count - before);
+                         $time, b, mon_count - start_count);
                 errors = errors + 1;
-            end else if (mon_log[before] !== b) begin
+            end else if (mon_log[start_count] !== b) begin
                 $display("ERROR %0t: sent 0x%02h, line carried 0x%02h",
-                         $time, b, mon_log[before]);
+                         $time, b, mon_log[start_count]);
                 errors = errors + 1;
             end
             if (last_busy_len < FRAME_CLKS - 1 || last_busy_len > FRAME_CLKS + 1) begin
@@ -141,7 +142,7 @@ module uart_tb;
     endtask
 
     // Test sequence
-    integer i, before, seed;
+    integer i, start_count, seed;
     // before: snapshot of the count before a test step
         // remembers how many frames had been seen before a step
     // seed: state for the random number generator
@@ -173,7 +174,54 @@ module uart_tb;
         $display("test 2 done: patterns and random bytes (busy = %0d clocks)", last_busy_len);
 
         // 3. Back-to-back bytes: each send() starts as soon as busy drops
-            
+        b2b[0] = 8'h12; b2b[1] = 8'h34; b2b[2] = 8'hAB; b2b[3] = 8'hCD;
+        start_count = mon_count;
+        for (i = 0; i < 4; i = i + 1) send(b2b[i]);
+        wait_idle;
+
+        if (mon_count != start_count + 4) begin
+            $display("ERROR: back-to-back expected 4 frames, got %0d instead", mon_count - start_count);
+            errors = errors + 1;
+        end else
+            for (i = 0; i < 4; i = i + 1)
+                if (mon_log[start_count+i] !== b2b[i]) begin // checks if the saved byte is equal to the independent test byte
+                    $display("ERROR: b2b frame %0d: sent 0x%02h, got 0x%02h", i, b2b[i], mon_log[start_count+i]);
+                    errors = errors + 1;
+                end
+        $display("test 3 done: back-to-back bytes");
+
+        // 4. start + data in while busy must be ignored
+        start_count = mon_count;
+        send(8'h3C);
+        #(BIT_NS * 3.5);    // middle of bit
+        @(negedge clk);
+        tx_data = 8'h3C;
+        tx_start = 1'b1;
+        @(negedge clk);
+        tx_start = 1'b0;
+        wait_idle;
+        #(BIT_NS * 3);      // makes sure no second frame follows (specific issue: tx_busy becomes unexpectedly low)
+        if (mon_count != start_count + 1) begin
+            $display("ERROR: start while busy: expected 1 frame, got %0d", mon_count - start_count);
+            errors = errors + 1;
+        end else if (mon_log[start_count] !== 8'h3C) begin
+            $display("ERROR: start while busy corrupted frame: saw 0x%02h", mon_log[start_count]);
+            errors = errors + 1;
+        end
+        if (tx_line !== 1'b1) begin $display("ERROR: tx_line not idle HIGH after test 4"); errors = errors + 1; end
+        $display("test 4: start while busy ignored");
+
+        // Summary
+        if (errors == 0)    $display("\n*** uart_tx PASS (%0d frames passed) ***", mon_count);
+        else                $display("\n*** uart_tx FAIL (%0d errors)***", errors);
+
+        $finish;
+    end
+
+    // Watchdog
+    initial begin
+        #(BIT_NS * 2000);
+        $display("ERROR: watchdog timeout");
         $finish;
     end
 

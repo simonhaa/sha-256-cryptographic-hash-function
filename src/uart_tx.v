@@ -8,6 +8,8 @@
 // through the start, data and stop bits. It drops LOW at the end of the stop
 // bit and stays LOW while idle. The SHA top module only starts a new byte
 // when tx_busy is LOW.
+// tx_line idles HIGH again.
+
 module uart_tx #(
     parameter CLKS_PER_BIT = 868    // 100 MHz / 115200 Baud = 868
 )(
