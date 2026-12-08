@@ -97,6 +97,7 @@ module uart_wrapper#(
         .reset(reset),
         .tx_start(tx_start),
         .tx_data(tx_data),
+        .tx(tx),
         .tx_busy(tx_busy),
         .tx_done(tx_done)
     );
