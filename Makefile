@@ -58,7 +58,6 @@ $(BUILD):
 
 # Compile: build/NAME.vvp from sim/NAME.v plus all design files
 $(BUILD)/%.vvp: $(SIM_DIR)/%.v $(SRCS) | $(BUILD)
-	//$(IVERILOG) $(IVFLAGS) -o $@ $< $(SRCS)
 	$(IVERILOG) $(IVFLAGS) -s $* -o $@ $< $(SRCS)
 
 # Run: make run-NAME. Fails the build if the output contains FAIL
