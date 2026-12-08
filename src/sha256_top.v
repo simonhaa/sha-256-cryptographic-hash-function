@@ -14,7 +14,7 @@ module sha256_top #(
     localparam TIMEOUT      = CLK_FREQ / 10;        // used to check if theres a 100 ms gap mid message => abort
     
     // Reset synchronizer (using switch 1)
-    wire rst_s1 = 1'b1, rst_s2 = 1'b1;
+    reg rst_s1 = 1'b1, rst_s2 = 1'b1;
     always @(posedge clk) begin rst_s1 <= rst; rst_s2 <= rst_s1; end
 
     // UART Wrapper
