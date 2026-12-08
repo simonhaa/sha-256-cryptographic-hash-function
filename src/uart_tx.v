@@ -23,34 +23,35 @@
 module uart_tx #(
     parameter CLK_FREQ = 100_000_000, //A parameter is a constant determined during module configuration;
     // it is not an input that can be changed at runtime. so that if they change baud just need to change parameter
-    parameter BAUD_RATE = 115200
-    )(input wire clk,
-    input wire reset,
-    input wire tx_start,
-    input wire [7:0] tx_data,
-    output reg tx,
-    output reg tx_busy,
-    output reg tx_done
+    parameter BAUD_RATE = 115_200
+    )(
+        input wire          clk,
+        input wire          rst,
+        input wire          tx_start,
+        input wire [7:0]    tx_data,
+        output reg          tx = 1'b1,
+        output reg          tx_busy,
+        output reg          tx_done
     );
     
      // the number of clock cycles for each UART bit
     localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;
     
     //FSM state
-    localparam IDLE = 2'b00;
-    localparam START = 2'b01;
-    localparam DATA = 2'b10;
-    localparam STOP = 2'b11;
+    localparam IDLE     = 2'b00;
+    localparam START    = 2'b01;
+    localparam DATA     = 2'b10;
+    localparam STOP     = 2'b11;
     
     //internal registers
-    reg [1:0] state;
-    reg [31:0] clock_count;
-    reg [2:0] bit_index;
-    reg [7:0] data_reg;
+    reg [1:0]   state;
+    reg [31:0]  clock_count;
+    reg [2:0]   bit_index;
+    reg [7:0]   data_reg;
 
     always @(posedge clk) begin
-        // reset logic
-        if (reset) begin
+        // Reset logic
+        if (rst) begin
             state <= IDLE;
             clock_count <= 0;
             bit_index <= 0;

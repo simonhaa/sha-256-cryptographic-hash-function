@@ -20,10 +20,10 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 
-module uart_wrapper#(
+module uart_wrapper #(
     parameter CLK_FREQ = 100_000_000,
-    parameter BAUD_RATE = 115200
-    )(
+    parameter BAUD_RATE = 115_200
+)(
     input wire clk,
     input wire reset,
 
@@ -45,7 +45,7 @@ module uart_wrapper#(
     output wire digest_ready,
     output wire digest_busy,
     output reg digest_done
-    );
+);
 
     //UART TX signals
     wire [7:0] tx_data;

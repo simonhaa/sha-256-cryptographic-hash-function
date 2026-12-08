@@ -22,32 +22,33 @@
 
 module uart_rx #(
     parameter CLK_FREQ = 100_000_000,
-    parameter BAUD_RATE = 115200
+    parameter BAUD_RATE = 115_200
     )(
-    input wire clk,
-    input wire reset,
-    input wire rx,
-    output reg [7:0] rx_data,
-    output reg rx_valid,            // to notify other modules that a complete and valid byte has been received
-    output wire rx_busy,            // to determine whether error recovery is currently being received or awaited
-    output reg framing_error);      // to detect whether there is an incorrect stop bit
+        input wire          clk,
+        input wire          rst,
+        input wire          rx,
+        output reg [7:0]    rx_data,
+        output reg          rx_valid,           // to notify other modules that a complete and valid byte has been received
+        output wire         rx_busy,            // to determine whether error recovery is currently being received or awaited
+        output reg          framing_error       // to detect whether there is an incorrect stop bit
+    );      
     
     // clock cycles per UART bit
     localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;
     localparam HALF_BIT = CLKS_PER_BIT / 2;
 
     // FSM states
-    localparam IDLE = 3'b000;
-    localparam START = 3'b001;
-    localparam DATA = 3'b010;
-    localparam STOP = 3'b011;
-    localparam WAIT_HIGH = 3'b100;
+    localparam IDLE         = 3'b000;
+    localparam START        = 3'b001;
+    localparam DATA         = 3'b010;
+    localparam STOP         = 3'b011;
+    localparam WAIT_HIGH    = 3'b100;
 
     //internal registers
-    reg [2:0] state;
-    reg [31:0] clock_count;
-    reg [2:0] bit_index;
-    reg [7:0] data_reg;
+    reg [2:0]   state;
+    reg [31:0]  clock_count;
+    reg [2:0]   bit_index;
+    reg [7:0]   data_reg;
     //two-stage input synchronizer
     reg rx_meta;
     reg rx_sync;
@@ -55,7 +56,7 @@ module uart_rx #(
 
     //synchronize the external RX signal
     always @(posedge clk) begin
-        if (reset) begin
+        if (rst) begin
             rx_meta <= 1'b1;
             rx_sync <= 1'b1;
         end
@@ -69,7 +70,7 @@ module uart_rx #(
     //main receiver FSM
     always @(posedge clk) begin
 
-        if (reset) begin
+        if (rst) begin
             state <= IDLE;
             clock_count <= 0;
             bit_index <= 0;
