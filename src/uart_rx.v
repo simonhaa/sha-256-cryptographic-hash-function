@@ -14,6 +14,7 @@ module uart_rx #(
 );
 
 // Two flip-flop synchronizer (prevent metastability for an incoming async source)
+// rx_line is HIGH; when it goes LOW, signals start
 reg rx_s1 = 1'b1, rx_s2 = 1'b1;
 always @(posedge clk) begin
     rx_s1 <= rx_line;
@@ -27,9 +28,9 @@ localparam DATA = 2;                    // reading the 8 data bits
 localparam STOP = 3;                    // checking the stop bit
 
 reg [1:0]                       state = IDLE;
-reg [$clog2(CLKS_PER_BIT) : 0]   clk_cnt = 0;
+reg [$clog2(CLKS_PER_BIT) : 0]  clk_cnt = 0;
 reg [2:0]                       bit_idx = 0;
-reg [3:0]                       rx_buf = 0;
+reg [7:0]                       rx_buf = 0;
 
 always @(posedge clk) begin
     rx_valid <= 1'b0;   // one cycle
@@ -41,7 +42,7 @@ always @(posedge clk) begin
         case (state)
             IDLE: begin
                 clk_cnt <= 0;
-                if (rx_s2 == 1'b0) state <= START;
+                if (rx_s2 == 1'b0) state <= START;          // rx_line is LOW to signal start
             end
             // START: find the middle of the data bit
             START: begin

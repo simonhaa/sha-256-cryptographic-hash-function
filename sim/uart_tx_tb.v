@@ -141,7 +141,7 @@ module uart_tx_tb;
         end
     endtask
 
-    // Test sequence
+    // ---------------- Test sequence ----------------
     integer i, start_count, seed;
     // before: snapshot of the count before a test step
         // remembers how many frames had been seen before a step
@@ -209,7 +209,8 @@ module uart_tx_tb;
             errors = errors + 1;
         end
         if (tx_line !== 1'b1) begin $display("ERROR: tx_line not idle HIGH after test 4"); errors = errors + 1; end
-        $display("test 4: start while busy ignored");
+        
+            $display("test 4 done: start while busy ignored");
 
         // Summary
         if (errors == 0)    $display("\n*** uart_tx PASS (%0d frames passed) ***", mon_count);
