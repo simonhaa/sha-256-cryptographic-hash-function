@@ -22,7 +22,7 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
 		$(SRC_DIR)/padding.v \
 		$(SRC_DIR)/sha256.v \
 		$(SRC_DIR)/uart_tx.v \
-		$(SRC_DIR)/uart_rx.v
+		$(SRC_DIR)/uart_rx.v \
 		$(SRC_DIR)/uart_loopback.v \
         $(SRC_DIR)/uart_wrapper.v
 
