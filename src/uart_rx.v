@@ -28,9 +28,9 @@ module uart_rx #(
     input wire reset,
     input wire rx,
     output reg [7:0] rx_data,
-    output reg rx_valid, //to notify other modules that a complete and valid byte has been received
-    output wire rx_busy, //whether error recovery is currently being received or awaited
-    output reg framing_error);// to dectec the Incorrect Stop Bit
+    output reg rx_valid,            // to notify other modules that a complete and valid byte has been received
+    output wire rx_busy,            // to determine whether error recovery is currently being received or awaited
+    output reg framing_error);      // to detect whether there is an incorrect stop bit
     
     // clock cycles per UART bit
     localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;

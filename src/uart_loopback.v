@@ -9,7 +9,7 @@
 // Project Name: 
 // Target Devices: 
 // Tool Versions: 
-// Description: 
+// Description: The purpose of the loopback is to test if the RX and TX work together as a pair
 // 
 // Dependencies: 
 // 
