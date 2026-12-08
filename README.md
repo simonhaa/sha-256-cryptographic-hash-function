@@ -21,6 +21,21 @@ hardware digest with an independent calculation. Close other serial clients
 before connecting. Message and key data stay in the browser and, in hardware
 mode, pass over the local USB connection.
 
+### Try all three modes with `abc`
+
+Select **Text**, enter the three lowercase letters `abc` with no trailing
+newline, and choose **Compute digest**. For HMAC, select a text key and
+enter `key`. Use **Copy hex** to compare the result with the matching row.
+
+| Mode | Expected hexadecimal result |
+| --- | --- |
+| SHA-256 | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
+| HMAC-SHA-256 | `9c196e32dc0175f86f4b1cb89289d6619de6bee699e4c378e68309ed97a1a6ab` |
+| Merkle-256 | `609f6e36d2405585188d5cfd761f407c7cc46a7d3f314c88270469dde315fcd1` |
+
+This message fits in one Merkle leaf, so its root is SHA-256 of the four
+bytes `00 61 62 63`. The leading zero identifies a leaf in the tree.
+
 ## SHA-256 and HMAC-SHA-256 over USB-UART
 
 The Nexys A7-100T can hash a binary file or compute a keyed authentication
