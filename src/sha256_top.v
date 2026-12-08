@@ -2,7 +2,7 @@
 
 module sha256_top #(
     parameter CLK_FREQ  = 100_000_000,
-    parameter BAUD_RATE = 115_200;
+    parameter BAUD_RATE = 115_200
 )(
     input wire  clk,
     input wire  rst,        // active-high
@@ -21,7 +21,7 @@ module sha256_top #(
     wire [255:0] sha_digest;
 
     uart_wrapper #(.CLK_FREQ(CLK_FREQ), .BAUD_RATE(BAUD_RATE)) u_uart (
-        .clk(clk), .reset(rst),
+        .clk(clk), .rst(rst),
         .rx(rx), .tx(tx),
         .rx_data(rx_data), .rx_valid(rx_valid),
         .rx_busy(rx_busy), .framing_error(framing_error),
@@ -91,7 +91,7 @@ module sha256_top #(
                     end else if (len_cnt != 2'd0 && idle_cnt == TIMEOUT)
                         len_cnt <= 2'd0;
                 end
-                
+
                 START: begin
                     sha_start       <= 1'b1;
                     sha_start_last  <= (msg_len == 32'd0);      // decides whether last goes high with start (only for an empty message)

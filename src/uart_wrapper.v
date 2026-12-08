@@ -25,7 +25,7 @@ module uart_wrapper #(
     parameter BAUD_RATE = 115_200
 )(
     input wire clk,
-    input wire reset,
+    input wire rst,
 
     //external UART signals
     input wire rx,
@@ -80,7 +80,7 @@ module uart_wrapper #(
         .BAUD_RATE(BAUD_RATE)
     ) receiver (
         .clk(clk),
-        .reset(reset),
+        .rst(rst),
         .rx(rx),
         .rx_data(rx_data),
         .rx_valid(rx_valid),
@@ -94,7 +94,7 @@ module uart_wrapper #(
         .BAUD_RATE(BAUD_RATE)
     ) transmitter (
         .clk(clk),
-        .reset(reset),
+        .rst(rst),
         .tx_start(tx_start),
         .tx_data(tx_data),
         .tx(tx),
@@ -105,8 +105,8 @@ module uart_wrapper #(
     //main FSM for digest transmission
     always @(posedge clk) begin
 
-        //reset all registers
-        if (reset) begin
+        // reset all registers
+        if (rst) begin
             state <= IDLE;
             digest_reg <= 0;
             byte_index <= 0;

@@ -24,11 +24,12 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
 		$(SRC_DIR)/uart_tx.v \
 		$(SRC_DIR)/uart_rx.v \
 		$(SRC_DIR)/uart_loopback.v \
-        $(SRC_DIR)/uart_wrapper.v
+        $(SRC_DIR)/uart_wrapper.v \
+		$(SRC_DIR)/sha256_top.v
 
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
-TBS := 	round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb tx_tb rx_tb loopback_tb
+TBS := 	round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb tx_tb rx_tb loopback_tb sha256_top_tb
 
 # Python-generated test data
 MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py
