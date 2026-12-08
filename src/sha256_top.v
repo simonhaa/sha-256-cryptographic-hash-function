@@ -31,7 +31,7 @@ module sha256_top #(
         .digest_done(digest_done));
 
     // FSM states
-    localparam LEN = 3'd0;      // receive 4 length bytes
+    localparam LEN   = 3'd0;      // receive 4 length bytes
     localparam START = 3'd1;    // pulse core.start
     localparam DATA  = 3'd2;    // stream N bytes into the core
     localparam WAIT  = 3'd3;    // wait for core.done
@@ -39,11 +39,106 @@ module sha256_top #(
     localparam DRAIN = 3'd5;    // after an error: ignore bytes until the line goes quiet
 
     reg [2:0]   state       = LEN;
-    reg [1:0]   len_cnt;
-    reg [31:0]  msg_len     = 32'd0;
-    reg [31:0]  remaining   = 32'd0;
-    reg [7:0]   hold        = 8'h00;   // one received byte waiting for the core
-    reg         pending     = 1'b0;
+    reg [1:0]   len_cnt;                // counts how many of the 4 length bytes are received
+    reg [31:0]  msg_len     = 32'd0;    // message length
+    // One-byte buffer between the UART and the core
+    // When rx_valid pulses, byte goes into 'hold' and pending is set to 1
+    reg [31:0]  remaining   = 32'd0;    // how many message bytes are yet to come (if it equals 1, its the last byte)
+    reg [7:0]   hold        = 8'h00;    // one received byte waiting for the core; stores the most recently received byte
+    reg         pending     = 1'b0;     // flag: 1 = hold contains a byte the core hasn't taken yet
     reg [31:0]  idle_cnt    = 32'd0;
+
+    reg        sha_start      = 1'b0;
+    reg        sha_start_last = 1'b0;
+    reg        sha_abort      = 1'b0;
+
+    // SHA-256 Core
+    wire sha_ready, sha_done;
+    wire sha_byte_valid = (state == DATA) && pending;
+    wire sha_last       = sha_start ? sha_start_last 
+                                    : (sha_byte_valid && remaining == 32'd1);
+
+    // SHA instantiation
+    sha256 core (
+        .clk(clk), .rst(rst | sha_abort),
+        .start(sha_start),
+        .byte_in(hold), .byte_valid(sha_byte_valid), .last(sha_last),
+        .ready(sha_ready), .done(sha_done), .digest(sha_digest)
+    );
+
+    // Control FSM
+    always @(posedge clk) begin
+        sha_start       <= 1'b0;
+        sha_abort       <= 1'b0;
+        digest_valid    <= 1'b0;
+        if (rst) begin
+            state <= LEN;
+            len_cnt <= 2'd0;
+            pending <= 1'b0;
+        end else begin
+            if (rx_valid) idle_cnt <= 32'd0;
+            else if (idle_cnt != TIMEOUT) idle_cnt <= idle_cnt + 1;
+            
+            case (state)
+                LEN: begin
+                    if (framing_error) begin
+                        len_cnt <= 2'd0;
+                        state <= DRAIN;
+                    end else if (rx_valid) begin
+                        msg_len <= {msg_len[23:0], rx_data};
+                        len_cnt <= len_cnt + 1'b1;
+                        if (len_cnt == 2'd3) state <= START;
+                    end else if (len_cnt != 2'd0 && idle_cnt == TIMEOUT)
+                        len_cnt <= 2'd0;
+                end
+                
+                START: begin
+                    sha_start       <= 1'b1;
+                    sha_start_last  <= (msg_len == 32'd0);      // decides whether last goes high with start (only for an empty message)
+                    remaining       <= msg_len;
+                    len_cnt         <= 2'd0;
+                    pending         <= 1'b0;
+                    state           <= (msg_len == 32'd0) ? WAIT : DATA;
+                end
+
+                DATA: begin
+                    if (pending && sha_ready) begin
+                        pending     <= 1'b0;
+                        remaining   <= remaining - 1'b1;
+                        if (remaining == 32'd1) state <= WAIT;
+                    end
+                    if (rx_valid) begin
+                        hold        <= rx_data;        // core needs ~67 cycles per block
+                        pending     <= 1'b1;        // so hold never overflows
+                    end
+                    if (framing_error) begin
+                        sha_abort   <= 1'd1;
+                        pending     <= 1'b0;
+                        state       <= DRAIN;
+                    end
+                    else if (idle_cnt == TIMEOUT && !pending) begin
+                        sha_abort   <= 1'b1;
+                        state       <= LEN;
+                    end
+                end
+
+                WAIT: if (sha_done) state <= REPLY;
+
+                REPLY:
+                    if (digest_ready) begin
+                        digest_valid <= 1'b1;
+                        state <= LEN;
+                    end
+
+                DRAIN:
+                    if (idle_cnt == TIMEOUT) begin
+                        len_cnt <= 2'd0;
+                        state <= LEN;
+                    end
+
+                default: state <= LEN;
+            endcase
+        end
+    end
 
 endmodule
