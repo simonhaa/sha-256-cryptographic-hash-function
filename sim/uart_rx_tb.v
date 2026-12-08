@@ -24,8 +24,20 @@ wire        rx_valid;
 // Clock generation
 always #(CLK_PERIOD / 2) clk = ~clk;
 
-uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) dut (
-    .clk(clk), .rst(rst), .rx_line(rx_line), .rx_data(rx_data), .rx_valid(rx_valid));
+//uart_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) dut (
+  //  .clk(clk), .rst(rst), .rx_line(rx_line), .rx_data(rx_data), .rx_valid(rx_valid));
+uart_rx #(
+    .CLK_FREQ(100_000_000),
+    .BAUD_RATE(115200)
+) dut (
+    .clk(clk),
+    .reset(rst),
+    .rx(rx_line),
+    .rx_data(rx_data),
+    .rx_valid(rx_valid),
+    .rx_busy(),
+    .framing_error()
+);
 
 // Scoreboard: log every byte the DUT outputs
 integer     errors      = 0;
