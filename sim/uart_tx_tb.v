@@ -26,9 +26,20 @@ module uart_tx_tb;
 
     always #(CLK_PERIOD/2) clk = ~clk;
 
-    uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) dut (
-        .clk(clk), .rst(rst), .tx_start(tx_start), .tx_data(tx_data), .tx_line(tx_line), .tx_busy(tx_busy));
-
+    //uart_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) dut (
+      //  .clk(clk), .rst(rst), .tx_start(tx_start), .tx_data(tx_data), .tx_line(tx_line), .tx_busy(tx_busy))
+    uart_tx #(
+    .CLK_FREQ(100_000_000),
+    .BAUD_RATE(115200)
+) dut (
+    .clk(clk),
+    .reset(rst),
+    .tx_start(tx_start),
+    .tx_data(tx_data),
+    .tx(tx_line),
+    .tx_busy(tx_busy),
+    .tx_done()
+);
     integer errors = 0;
 
     // ---------------- Monitor: an independent receiver on tx_line ----------------
