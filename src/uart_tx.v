@@ -1,90 +1,140 @@
-`timescale 1ns/1ps
+`timescale 1ns / 1ps
+//////////////////////////////////////////////////////////////////////////////////
+// Company: 
+// Engineer: 
+// 
+// Create Date: 2026/11/29 21:05:16
+// Design Name: 
+// Module Name: uart_tx
+// Project Name: 
+// Target Devices: 
+// Tool Versions: 
+// Description: 
+// 
+// Dependencies: 
+// 
+// Revision:
+// Revision 0.01 - File Created
+// Additional Comments:
+// 
+//////////////////////////////////////////////////////////////////////////////////
 
-// 8N1 UART: 8-bit data, no parity, and 1 stop bit
-// The transmission works as follows: the tx_line idles HIGH until the start bit comes
-// tx_line drops LOW, beginning the data transmission, where tx_line is loaded with each data bit
-// sent LSB first.
-// tx_busy goes HIGH the cycle after tx_start is accepted and stays HIGH
-// through the start, data and stop bits. It drops LOW at the end of the stop
-// bit and stays LOW while idle. The SHA top module only starts a new byte
-// when tx_busy is LOW.
-// tx_line idles HIGH again.
 
 module uart_tx #(
-    parameter CLKS_PER_BIT = 868    // 100 MHz / 115200 Baud = 868
-)(
-    input wire          clk,
-    input wire          rst,                // active high sync reset
-    input wire          tx_start,           // start flag
-    input wire [7:0]    tx_data,            // input data
-    output reg          tx_line = 1'b1,     // idle HIGH immediately
-    output reg          tx_busy = 1'b0      // when busy flag falls from 1 to 0, byte finishes, sha top module checks for LOW busy flag
-);
+    parameter CLK_FREQ = 100_000_000, //A parameter is a constant determined during module configuration;
+    // it is not an input that can be changed at runtime. so that if they change baud just need to change parameter
+    parameter BAUD_RATE = 115200
+    )(input wire clk,
+    input wire reset,
+    input wire tx_start,
+    input wire [7:0] tx_data,
+    output reg tx,
+    output reg tx_busy,
+    output reg tx_done
+    );
+    
+     // the number of clock cycles for each UART bit
+    localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;
+    
+    //FSM state
+    localparam IDLE = 2'b00;
+    localparam START = 2'b01;
+    localparam DATA = 2'b10;
+    localparam STOP = 2'b11;
+    
+    //internal registers
+    reg [1:0] state;
+    reg [31:0] clock_count;
+    reg [2:0] bit_index;
+    reg [7:0] data_reg;
 
-// FSM state encoding
-localparam  IDLE = 0;               // hold TX line HIGH and wait for a transmit request
-localparam  START = 1;              // drive TX LOW for one bit time to mark the start bit
-localparam  DATA = 2;               // shift out the 8 bits one at a time, LSB first
-localparam  STOP = 3;               // drive TX HIGH for one bit time as the stop bit
-
-reg [1:0]                       state = IDLE;
-reg [$clog2(CLKS_PER_BIT) : 0]  clk_cnt = 0;    // tells you how many bits you need to count that high
-reg [2:0]                       bit_idx = 0;
-reg [7:0]                       tx_buf = 0;     // holds private copy of the byte being sent
-
-always @(posedge clk) begin
-    if (rst) begin
-        state   <= IDLE;
-        tx_line <= 1'b1;
-        tx_busy <= 1'b0;
-        clk_cnt <= 0;
-    end else begin
-        case (state)
-            IDLE: begin
-                tx_line <= 1'b1;        // line idles HIGH
-                clk_cnt <= 0;
-                if (tx_start) begin
-                    tx_buf <= tx_data;
-                    tx_busy <= 1'b1;        // raise busy flag
-                    state <= START;
-                end
-            end
-            // one clock cycle
-            START: begin
-                tx_line <= 1'b0;
-                if (clk_cnt == CLKS_PER_BIT - 1) begin
-                    clk_cnt <= 0;
-                    bit_idx <= 0;
-                    state <= DATA;
-                end else
-                    clk_cnt <= clk_cnt + 1;
-            end
-            // DATA: 8 bits of the byte go out on the TX line. Each bit is held for
-            // 868 cycles, starting at 0 and ending at 7. Then the FSM moves onto the stop bit
-            // TX_line is driven with the current bit of the saved byte, and stays the same for
-            // the whole bit time, so the line is steady
-            // State lasts 8 x 868 = 6944 cycles total, LSB first
-            // 8 clock cycles
-            DATA: begin
-                tx_line <= tx_buf[bit_idx];                 // LSB first
-                if (clk_cnt == CLKS_PER_BIT - 1) begin      // wait one bit
-                    clk_cnt <= 0;
-                    if (bit_idx == 3'd7) state <= STOP;
-                    else bit_idx <= bit_idx + 1;
-                end else clk_cnt <= clk_cnt + 1;
-            end
-            // one clock cycle
-            STOP: begin
-                tx_line <= 1'b1;        // stop bit is high
-                if (clk_cnt == CLKS_PER_BIT - 1) begin
-                    clk_cnt <= 0;
+    always @(posedge clk) begin
+        // reset logic
+        if (reset) begin
+            state <= IDLE;
+            clock_count <= 0;
+            bit_index <= 0;
+            data_reg <= 0;
+            tx <= 1'b1;
+            tx_busy <= 1'b0;
+            tx_done <= 1'b0;
+        end
+        else begin
+            // default situation: tx_done is a single clock pulse
+            tx_done <= 1'b0;
+            case (state)
+            
+                // state 1: wait for transmission request
+                IDLE: begin
+                    tx <= 1'b1;
                     tx_busy <= 1'b0;
-                    state <= IDLE;
-                end else clk_cnt <= clk_cnt + 1;
-            end
-            default: state <= IDLE;
-        endcase
-    end
-end
+                    clock_count <= 0;
+                    bit_index <= 0;
+                    
+                    if (tx_start) begin
+                        data_reg <= tx_data;
+                        tx_busy <= 1'b1;
+                        tx  <= 1'b0;
+                        state <= START;
+                    end
+                end
+                
+                //state 2: send start bit
+                START: begin
+                    if (clock_count == CLKS_PER_BIT - 1) begin
+                        clock_count <= 0;
+                        tx <= data_reg[0];
+                        state <= DATA; //when clock count is done, move to next state DATA
+                    end
+                    else begin
+                        clock_count <= clock_count + 1;//otherwise continue clock counting
+                    end
+                end
 
+                // state 3: send 8 data bits, LSB first
+                DATA: begin
+                    if (clock_count == CLKS_PER_BIT - 1) begin
+                        clock_count <= 0;
+
+                        // Check if all 8 bits have been sent
+                        if (bit_index == 7) begin
+                            bit_index <= 0;
+                            tx <= 1'b1;
+                            state <= STOP;
+                        end
+                        else begin
+                            bit_index <= bit_index + 1;
+                            tx <= data_reg[bit_index + 1];
+                        end
+                    end
+                    else begin
+                        clock_count <= clock_count + 1;
+                    end
+                end
+
+                // state 4: send stop bit
+                STOP: begin
+                    if (clock_count == CLKS_PER_BIT - 1) begin
+                        clock_count <= 0;
+                        tx_busy <= 1'b0;
+                        tx_done <= 1'b1;
+                        state <= IDLE;
+                    end
+                    else begin
+                        clock_count <= clock_count + 1;
+                    end
+                end
+
+                // return to IDLE if state is invalid
+                default: begin
+                    state       <= IDLE;
+                    clock_count <= 0;
+                    bit_index   <= 0;
+                    tx          <= 1'b1;
+                    tx_busy     <= 1'b0;
+                end
+
+            endcase
+        end
+    end
 endmodule
