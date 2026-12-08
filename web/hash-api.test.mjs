@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { createHash, createHmac, webcrypto } from "node:crypto";
+import { createHash, webcrypto } from "node:crypto";
 import { setImmediate as nextTurn, setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { BoardConnection, computeReference } from "./dist/hash-api.js";
+import { readFileSync } from "node:fs";
+import { runInThisContext } from "node:vm";
+const html = readFileSync(new URL("./dist/index.html", import.meta.url), "utf8");
+const code = html.match(/<script id="transport">([\s\S]*?)<\/script>/)[1];
+const {BoardConnection, sha256} = runInThisContext("(() => {" + code + "; return {BoardConnection, sha256}; })()");
 
 if (!globalThis.crypto) Object.defineProperty(globalThis, "crypto", { value: webcrypto });
 
@@ -12,32 +16,9 @@ function bytes(length) {
 
 const hash = data => createHash("sha256").update(data).digest();
 
-// Split at the largest complete left subtree. This independently checks the
-// browser implementation's level-by-level pairing and odd-node promotion.
-function merkleRoot(message) {
-  if (message.length <= 256) return hash(Buffer.concat([Buffer.from([0]), message]));
-  const leaves = Math.ceil(message.length / 256);
-  const split = 256 * 2 ** Math.floor(Math.log2(leaves - 1));
-  return hash(Buffer.concat([Buffer.from([1]), merkleRoot(message.subarray(0, split)),
-                             merkleRoot(message.subarray(split))]));
-}
-
-const modes = [
-  { name: "sha256", opcode: 1, reference: message => hash(message) },
-  { name: "hmac", opcode: 2,
-    reference: (message, key) => createHmac("sha256", key).update(message).digest() },
-  { name: "merkle", opcode: 3, reference: merkleRoot },
-];
-
-test("browser reference matches Node crypto on empty, full and partial blocks", async () => {
-  for (const mode of modes) {
-    for (const size of [0, 1, 255, 256, 257, 1025, 1792]) {
-      for (const keySize of mode.opcode === 2 ? [0, 64, 131] : [0]) {
-        const message = bytes(size), key = bytes(keySize);
-        const actual = await computeReference(mode.name, message, key);
-        assert.deepEqual(Buffer.from(actual), mode.reference(message, key));
-      }
-    }
+test("browser SHA-256 matches independent digests", async () => {
+  for (const size of [0, 1, 55, 56, 64, 65, 65536]) {
+    assert.deepEqual(Buffer.from(await sha256(bytes(size))), hash(bytes(size)));
   }
 });
 
@@ -71,20 +52,18 @@ class MockPort extends EventTarget {
 
 // The fake board grants one write at a time, including a separate short
 // chunk at each field boundary. It can split the final USB packet anywhere.
-async function transaction(board, port, mode, message, key, fragmented) {
-  const expected = mode.reference(message, key);
-  const header = Buffer.from([mode.opcode, key.length >> 8, key.length & 255,
+async function transaction(board, port, message, fragmented) {
+  const expected = hash(message);
+  const header = Buffer.from([1, 0, 0,
                               message.length >> 8, message.length & 255]);
   const writes = [header];
   const progress = [];
   let sent = 0;
-  for (const field of [key, message]) {
-    for (let i = 0; i < field.length; i += 16) {
-      const part = field.subarray(i, i + 16);
+    for (let i = 0; i < message.length; i += 16) {
+      const part = message.subarray(i, i + 16);
       writes.push(part);
       sent += part.length;
-      progress.push([sent, key.length + message.length]);
-    }
+      progress.push([sent, message.length]);
   }
   let next = 0, granted = true;
   port.onWrite = async data => {
@@ -104,7 +83,7 @@ async function transaction(board, port, mode, message, key, fragmented) {
     }
   };
   const reported = [];
-  const actual = await board.compute(mode.name, message, key, (...args) => reported.push(args));
+  const actual = await board.compute(message, (...args) => reported.push(args));
   assert.deepEqual(Buffer.from(actual), expected);
   assert.deepEqual(reported, progress);
   assert.equal(next, writes.length);
@@ -112,16 +91,13 @@ async function transaction(board, port, mode, message, key, fragmented) {
   assert.equal(port.writable.locked, false);
 }
 
-test("all wire modes honor credits, preserve field boundaries and decode USB fragments", async () => {
+test("SHA-256 transfers honor credits and decode USB fragments", async () => {
   const port = new MockPort(), board = new BoardConnection(undefined, { requestPort: async () => port });
   await board.connect();
   await board.connect();
   assert.equal(port.opens, 1);
-  for (const mode of modes) {
-    for (const size of [0, 16, 17, 257]) {
-      const keySize = mode.opcode === 2 && size ? 19 : 0;
-      await transaction(board, port, mode, bytes(size), bytes(keySize), size % 2 === 1);
-    }
+  for (const size of [0, 16, 17, 257]) {
+    await transaction(board, port, bytes(size), size % 2 === 1);
   }
   await board.disconnect();
   assert.equal(board.connected, false);
@@ -132,14 +108,14 @@ test("a rejected header cancels and releases both streams; the same port can rec
   const port = new MockPort(), board = new BoardConnection(undefined, { requestPort: async () => port });
   await board.connect();
   port.onWrite = () => port.send([0x15]);
-  await assert.rejects(board.compute("hmac", bytes(17), bytes(3)), /FPGA rejected/);
+  await assert.rejects(board.compute(bytes(17)), /FPGA rejected/);
   assert.equal(port.canceled, true);
   assert.equal(port.aborted, true);
   assert.equal(port.closes, 1);
   assert.equal(board.connected, false);
-  await assert.rejects(board.compute("sha256", bytes(0)), /Connect the FPGA/);
+  await assert.rejects(board.compute(bytes(0)), /Connect the FPGA/);
   await board.connect();
-  await transaction(board, port, modes[0], bytes(0), bytes(0), true);
+  await transaction(board, port, bytes(0), true);
   await board.disconnect();
 });
 
@@ -152,9 +128,9 @@ test("unplug during an outstanding credit wait releases locks and allows a new p
   let sawHeader;
   const headerWritten = new Promise(resolve => { sawHeader = resolve; });
   first.onWrite = sawHeader;
-  const pending = board.compute("sha256", bytes(17));
+  const pending = board.compute(bytes(17));
   await headerWritten;
-  await assert.rejects(board.compute("sha256", bytes(1)), /already running/);
+  await assert.rejects(board.compute(bytes(1)), /already running/);
   await assert.rejects(board.disconnect(), /transfer to finish/);
   first.dispatchEvent(new Event("disconnect"));
   first.source.close();
@@ -164,7 +140,7 @@ test("unplug during an outstanding credit wait releases locks and allows a new p
   assert.equal(first.readable.locked, false);
   assert.equal(first.writable.locked, false);
   await board.connect();
-  await transaction(board, ports[1], modes[2], bytes(33), bytes(0), true);
+  await transaction(board, ports[1], bytes(33), true);
   await board.disconnect();
 });
 
@@ -176,7 +152,7 @@ test("a stalled USB write times out even if its sink cannot finish aborting", as
   await board.connect();
   let unblock;
   port.onWrite = () => new Promise(resolve => { unblock = resolve; });
-  const outcome = board.compute("sha256", bytes(0)).then(() => "success", e => e.message);
+  const outcome = board.compute(bytes(0)).then(() => "success", e => e.message);
   const controller = new AbortController();
   try {
     const reason = await Promise.race([outcome, delay(300, "stuck", { signal: controller.signal })]);

@@ -4,8 +4,146 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ecefe9">
-  <title>Hashbench · Digest workbench</title>
-  <link rel="stylesheet" href="./style.css">
+  <title>Hashbench · SHA-256 workbench</title>
+  <style>
+:root {
+  color-scheme: light;
+  --ink: #192e30;
+  --muted: #586764;
+  --border: #cdd4cc;
+  --paper: #f8faf5;
+  --green: #b8f26e;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: #edf0e9;
+}
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh }
+button, select, textarea, input { font: inherit; color: inherit }
+button, select, input[type=file] { cursor: pointer }
+button { border: 0; background: transparent }
+button:disabled, select:disabled, input:disabled, textarea:disabled { cursor: default; opacity: .6 }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible,
+.mode-options input:focus-visible + span { outline: 3px solid #22865f; outline-offset: 3px }
+[hidden] { display: none !important }
+.shell { width: min(1120px, calc(100% - 80px)); margin-inline: auto }
+.topbar { border-bottom: 1px solid var(--border) }
+.nav, .brand, .connection, .connection-state { display: flex; align-items: center }
+.nav { min-height: 74px; justify-content: space-between; gap: 14px }
+.brand { gap: 11px; font-size: 23px; line-height: 1; font-weight: 740; letter-spacing: -1.2px }
+.brandmark { display: grid; grid-template: repeat(2, 6px) / repeat(2, 6px); gap: 3px;
+  padding: 8px; background: var(--ink); border-radius: 6px; transform: rotate(-3deg) }
+.brandmark i { background: var(--green); border-radius: 1px }
+.brandmark i:last-child { background: #567259 }
+.connection { gap: 17px }
+.connection-state { gap: 7px; font: 12px var(--mono); color: var(--muted) }
+.led { width: 7px; height: 7px; background: #9ba6a0; border-radius: 50% }
+.connected .led { background: #287f49; box-shadow: 0 0 0 3px #c7deca }
+.outline { padding: 8px 13px 9px; border: 1px solid #9eaaa0; border-radius: 6px; font-weight: 650; font-size: 13px }
+.outline:hover, .source-options button:hover { background: #e0e6de }
+.intro { padding: clamp(37px, 5vw, 68px) 0 32px }
+h1, h2, h3, p { margin: 0 }
+h1 { font-size: clamp(39px, 5.5vw, 73px); letter-spacing: -.065em; font-weight: 660; line-height: 1.06 }
+h1 span { color: #57833b }
+.intro p { margin-top: 11px; color: var(--muted); font-size: clamp(14px, 1.5vw, 17px); line-height: 1.5 }
+.workspace { display: grid; grid-template-columns: 1.06fr 1fr; align-items: start; gap: 22px; padding-bottom: 50px }
+.panel { min-width: 0; border-radius: 12px; padding: clamp(20px, 2.6vw, 34px) }
+.input-panel { background: var(--paper); border: 1px solid var(--border) }
+.section-title, .field-head, .field-foot, .hex-head, .signal-caption, .result-meta > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+h2 { font-size: 26px; font-weight: 650; line-height: 1.12; letter-spacing: -.045em }
+.corner { width: 13px; height: 13px; border-top: 2px solid #9fafa3; border-right: 2px solid #9fafa3 }
+.algorithms { border: 0; padding: 0; margin: 29px 0 23px; min-width: 0 }
+.algorithms legend, h3, .execution label { font-size: 14px; font-weight: 650; padding: 0 }
+.mode-options { display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; margin-top: 11px; padding: 3px;
+  background: #e9ede5; border: 1px solid var(--border); border-radius: 8px }
+.mode-options label { position: relative; min-width: 0 }
+.mode-options input { position: absolute; opacity: 0; width: 1px; height: 1px }
+.mode-options span { display: block; text-align: center; cursor: pointer; padding: 10px 2px;
+  font: 600 clamp(10px, 1.15vw, 13px) var(--mono); white-space: nowrap; border-radius: 5px }
+.mode-options input:checked + span { color: white; background: var(--ink) }
+.mode-options input:disabled + span { cursor: default }
+.field { margin-top: 19px }
+.field-head { margin-bottom: 9px }
+.source-options { display: flex; align-items: center; gap: 1px; padding: 2px; background: #e8ede5; border-radius: 5px }
+.source-options button { font-size: 12px; border-radius: 3px; padding: 3px 9px; font-weight: 550; color: var(--muted) }
+.source-options button[aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 2px #192e301b }
+textarea, .file-picker { display: block; width: 100%; background: #fff; border: 1px solid #b9c5b9;
+  border-radius: 6px; padding: 14px }
+textarea { min-height: 140px; resize: vertical; font: 16px/1.5 var(--mono) }
+#key-text { min-height: 72px }
+.file-picker { min-height: 140px; display: flex; flex-direction: column; justify-content: center; gap: 11px; align-items: center;
+  border-style: dashed; font-size: 13px; color: var(--muted) }
+.file-picker input { max-width: 100%; font-size: 12px }
+input::file-selector-button { padding: 5px 8px; border: 1px solid var(--border); background: var(--paper); border-radius: 4px; margin-right: 7px }
+.field-foot { margin-top: 8px; font: 11px var(--mono); color: var(--muted) }
+.field-foot .invalid { color: #a42d24; font-weight: 700 }
+.form-actions { margin-top: 25px; border-top: 1px solid var(--border); padding-top: 19px; display: flex;
+  justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap }
+.execution { display: grid; gap: 4px }
+.execution label { color: var(--muted); font-size: 12px }
+.execution select { border: 0; background: transparent; font-size: 14px; font-weight: 620; margin-left: -3px }
+.primary { display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 12px 16px; color: var(--ink); background: var(--green); border: 1px solid #99c962; border-radius: 6px; font-weight: 690; font-size: 14px }
+.primary span { font: 19px/1 var(--mono) }
+.primary:hover { background: #a7e75b }
+.notice { margin-top: 16px; padding: 10px 12px; border-radius: 5px; font-size: 13px;
+  color: #285d4e; background: #e1eee3; overflow-wrap: anywhere }
+.notice.error { color: #852e22; background: #f8e7dd }
+.output-panel { color: #edf6ea; background: #192f32; border: 1px solid #10282b;
+  box-shadow: inset 0 2px 0 #ffffff0d }
+.width-tag { font: 11px var(--mono); color: #d3e2d5; border: 1px solid #516668; padding: 4px 8px; border-radius: 4px }
+.signal { padding: 16px 17px 18px; margin: 24px 0 20px; background: #13292c; border: 1px solid #375055; border-radius: 6px }
+.signal-caption, .hex-head { font-size: 12px; color: #bfd0c8 }
+.signal-key { display: flex; align-items: center; gap: 4px; font: 10px var(--mono) }
+.signal-key i, .bit-grid i { background: #a8da7a; border-radius: 1px }
+.signal-key i { width: 6px; height: 6px }
+.signal-key i:nth-child(2) { margin-left: 6px; background: #355053 }
+.bit-grid { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; margin-top: 13px }
+.bit-grid i { height: clamp(4px, .62vw, 7px); background: #2e4649 }
+.bit-grid .one { background: #b6e88a }
+.hex-head { margin-bottom: 8px }
+#copy { display: flex; align-items: center; gap: 6px; color: #d9e9da; font-size: 12px; padding: 5px 7px; border-radius: 4px }
+#copy:hover { background: #314a4c }
+.copy-icon { width: 9px; height: 10px; border: 1px solid currentColor; border-radius: 2px; box-shadow: -2px -2px #192f32, -3px -3px currentColor }
+.digest { display: block; font: 500 clamp(17px, 1.9vw, 25px)/1.4 var(--mono);
+  color: #f1f7e8; letter-spacing: .015em; min-height: 2.8em; overflow-wrap: anywhere }
+.digest span { display: inline-block; margin-right: .45em }
+.result-meta { margin-top: 21px; padding: 13px 0; border-block: 1px solid #415558; font-size: 12px }
+.result-meta > div + div { margin-top: 6px }
+.result-meta span { color: #b6c8c3 }
+.result-meta strong { font: 12px var(--mono) }
+.result-state { margin-top: 14px; font: 12px/1.45 var(--mono); color: #b6dda4; display: flex; align-items: center; gap: 7px }
+.result-state::before { content: ""; flex: 0 0 6px; height: 6px; background: currentColor; border-radius: 50% }
+.result-state.stale { color: #e0c897 }
+.result-state.failure { color: #ffb39a }
+@media (max-width: 850px) {
+  .shell { width: calc(100% - 44px) }
+  .workspace { gap: 15px }
+  .panel { padding: 21px }
+  .digest { font-size: 17px }
+}
+@media (max-width: 680px) {
+  .shell { width: calc(100% - 32px) }
+  .nav { min-height: 61px }
+  .workspace { grid-template-columns: 1fr }
+  .intro { padding: 31px 0 23px }
+  .mode-options span { font-size: 12px }
+  .digest { font-size: clamp(17px, 4.5vw, 24px) }
+  .bit-grid i { height: 6px }
+  .bit-grid { gap: 2px }
+}
+@media (max-width: 420px) {
+  .connection { gap: 8px }
+  .connection-state { font-size: 10px; gap: 4px }
+  .outline { padding: 7px 8px }
+  .panel { padding: 17px }
+  .primary { gap: 8px; padding: 11px 12px }
+}
+
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -19,20 +157,12 @@
   </header>
   <main class="shell">
     <div class="intro">
-      <h1>Digest workbench<span aria-hidden="true">.</span></h1>
+      <h1>SHA-256 workbench<span aria-hidden="true">.</span></h1>
       <p>Compute a hash in your browser or verify a result from your FPGA.</p>
     </div>
     <div class="workspace">
       <form id="workbench" class="panel input-panel">
         <div class="section-title"><h2>Input</h2><span class="corner" aria-hidden="true"></span></div>
-        <fieldset class="algorithms">
-          <legend>Algorithm</legend>
-          <div class="mode-options">
-            <label><input checked type="radio" name="mode" value="sha256"><span>SHA-256</span></label>
-            <label><input type="radio" name="mode" value="hmac"><span>HMAC-SHA-256</span></label>
-            <label><input type="radio" name="mode" value="merkle"><span>Merkle-256</span></label>
-          </div>
-        </fieldset>
         <div id="message-field" class="field">
           <div class="field-head"><h3>Message</h3>
             <div class="source-options" role="group" aria-label="Message input type">
@@ -45,19 +175,6 @@
             <input id="message-file" type="file">
           </div>
           <div class="field-foot"><span id="message-format">UTF-8</span><span id="message-size">3 bytes</span></div>
-        </div>
-        <div id="key-field" class="field" hidden>
-          <div class="field-head"><h3>Key</h3>
-            <div class="source-options" role="group" aria-label="Key input type">
-              <button type="button" data-field="key" data-source="text" aria-pressed="true">Text</button>
-              <button type="button" data-field="key" data-source="file" aria-pressed="false">File</button>
-            </div>
-          </div>
-          <textarea id="key-text" rows="2" aria-label="Key text" spellcheck="false" placeholder="Enter a key"></textarea>
-          <div class="file-picker" id="key-file-wrap" hidden><label for="key-file">Choose a key file</label>
-            <input id="key-file" type="file">
-          </div>
-          <div class="field-foot"><span id="key-format">UTF-8</span><span id="key-size">0 bytes</span></div>
         </div>
         <div class="form-actions">
           <div class="execution"><label for="execution">Compute on</label><select id="execution">
@@ -76,13 +193,313 @@
         <div class="hex-head"><span>Hexadecimal</span><button id="copy" type="button" disabled><span aria-hidden="true" class="copy-icon"></span><span id="copy-label">Copy hex</span></button></div>
         <output id="digest" class="digest" aria-label="Computed digest"></output>
         <div class="result-meta">
-          <div><span>Algorithm</span><strong id="result-mode">—</strong></div>
+          <div><span>Algorithm</span><strong>SHA-256</strong></div>
           <div><span>Computed on</span><strong id="result-source">—</strong></div>
         </div>
         <p id="result-state" class="result-state" role="status">Waiting for input</p>
       </section>
     </div>
   </main>
-  <script type="module" src="./app.js"></script>
+  <script id="transport">
+const EMPTY = new Uint8Array();
+async function sha256(bytes) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
+
+async function timed(operation, milliseconds = 5000) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Board transfer timed out.")), milliseconds);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Keep extra bytes from a single USB read (status and digest can arrive together).
+function bufferedReader(reader) {
+  let pending = EMPTY;
+  return async function read(count) {
+    const result = new Uint8Array(count);
+    let offset = 0;
+    while (offset < count) {
+      if (!pending.length) {
+        const {value, done} = await timed(reader.read());
+        if (done) throw new Error("The serial connection closed.");
+        pending = value;
+      }
+      const n = Math.min(pending.length, count - offset);
+      result.set(pending.subarray(0, n), offset);
+      pending = pending.subarray(n);
+      offset += n;
+    }
+    return result;
+  };
+}
+
+class BoardConnection {
+  constructor(onDisconnect = () => {}, serial = globalThis.navigator?.serial) {
+    this.serial = serial;
+    this.port = null;
+    this.active = false;
+    this.onLost = event => {
+      if (event.target !== this.port) return;
+      this.port = null;
+      onDisconnect();
+    };
+  }
+  get connected() { return this.port !== null; }
+
+  async connect() {
+    if (this.port) return;
+    if (!this.serial) throw new Error("Open this localhost page in a desktop browser with Web Serial, such as Chrome or Edge.");
+    const port = await this.serial.requestPort();
+    await port.open({baudRate: 115200, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none"});
+    this.port = port;
+    port.addEventListener("disconnect", this.onLost, {once: true});
+  }
+  async disconnect() {
+    if (this.active) throw new Error("Wait for the current transfer to finish.");
+    const port = this.port;
+    if (!port) return;
+    await port.close();
+    port.removeEventListener("disconnect", this.onLost);
+    this.port = null;
+  }
+  async compute(message, onProgress = () => {}) {
+    if (message.length > 65535) throw new Error("FPGA messages are limited to 65,535 bytes.");
+    const port = this.port;
+    if (!port) throw new Error("Connect the FPGA first.");
+    if (this.active) throw new Error("A board transfer is already running.");
+    this.active = true;
+    let reader, writer, failed = false;
+    try {
+      reader = port.readable.getReader();
+      writer = port.writable.getWriter();
+      const read = bufferedReader(reader);
+      async function expect(expected) {
+        const [status] = await read(1);
+        if (status === 0x15) throw new Error("The FPGA rejected this command. Check the loaded bitstream.");
+        if (status !== expected) throw new Error("Unexpected serial response.");
+      }
+      const header = new Uint8Array(5);
+      const lengths = new DataView(header.buffer);
+      header[0] = 1;
+      lengths.setUint16(3, message.length);
+      await timed(writer.write(header));
+      let sent = 0;
+      for (let i = 0; i < message.length; i += 16) {
+        await expect(0x06);
+        const part = message.subarray(i, i + 16);
+        await timed(writer.write(part));
+        sent += part.length;
+        onProgress(sent, message.length);
+      }
+      await expect(0x00);
+      return await read(32);
+    } catch (error) {
+      failed = true;
+      // An unplugged driver can leave its active write pending indefinitely.
+      // Request cancellation, then release the locks even if abort never settles.
+      void Promise.allSettled([reader?.cancel(), writer?.abort()]);
+      throw new Error(error.message + " Press Center on the board, then reconnect.");
+    } finally {
+      reader?.releaseLock();
+      writer?.releaseLock();
+      this.active = false;
+      if (failed && port === this.port) {
+        this.port = null;
+        port.removeEventListener("disconnect", this.onLost);
+        await timed(port.close(), 500).catch(() => {});
+      }
+    }
+  }
+}
+
+</script>
+<script>
+
+const byId = (id) => document.getElementById(id);
+const form = byId("workbench");
+const encoder = new TextEncoder();
+let source = "text";
+const limit = 65535;
+let busy = false;
+let currentHex = "";
+let copyTimer;
+
+const board = new BoardConnection(() => {
+  byId("execution").value = "browser";
+  updateConnection();
+  markStale();
+  showNotice("Board disconnected. Reconnect it to run another hardware check.", true);
+});
+
+
+function stateLine(message, state = "") {
+  const line = byId("result-state");
+  line.textContent = message;
+  line.className = "result-state" + (state ? " " + state : "");
+}
+
+function showNotice(message = "", error = false) {
+  const notice = byId("notice");
+  notice.hidden = !message;
+  notice.textContent = message;
+  notice.classList.toggle("error", error);
+}
+
+function updateConnection() {
+  byId("board-state").classList.toggle("connected", board.connected);
+  byId("board-state").lastElementChild.textContent = board.connected ? "Board online" : "Board offline";
+  byId("connect").textContent = board.connected ? "Disconnect board" : "Connect board";
+  byId("execution").querySelector('[value="board"]').disabled = !board.connected;
+}
+
+function setBusy(value) {
+  busy = value;
+  for (const control of form.querySelectorAll("button, input, select, textarea")) control.disabled = value;
+  byId("connect").disabled = value;
+  byId("compute").textContent = value ? "Working…" : "Compute digest";
+  form.setAttribute("aria-busy", String(value));
+  updateConnection();
+}
+
+function markStale() {
+  if (currentHex) stateLine("Inputs changed · compute again", "stale");
+}
+
+function sizeOf(field) {
+  if (source === "file") return byId(field + "-file").files[0]?.size ?? 0;
+  return encoder.encode(byId(field + "-text").value).length;
+}
+
+function updateFields() {
+  const asFile = source === "file";
+  const size = sizeOf("message");
+  byId("message-file-wrap").hidden = !asFile;
+  byId("message-text").hidden = asFile;
+  byId("message-format").textContent = asFile ? "Binary" : "UTF-8";
+  byId("message-size").textContent = size.toLocaleString() + (size === 1 ? " byte" : " bytes");
+}
+
+function fieldChanged() {
+  updateFields();
+  markStale();
+  showNotice();
+}
+
+async function readField(field) {
+  if (byId("execution").value === "board" && sizeOf(field) > limit) throw new Error("The " + field + " exceeds the 65,535-byte limit.");
+  if (source === "text") return encoder.encode(byId(field + "-text").value);
+  const file = byId(field + "-file").files[0];
+  if (!file) throw new Error("Choose a " + field + " file first.");
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+function showDigest(bytes, source) {
+  currentHex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const words = currentHex.match(/.{8}/g);
+  byId("digest").replaceChildren(...words.map((word) => {
+    const node = document.createElement("span");
+    node.textContent = word;
+    return node;
+  }));
+  const bits = byId("bit-grid").children;
+  for (let bit = 0; bit < bits.length; bit++) {
+    bits[bit].classList.toggle("one", Boolean(bytes[bit >> 3] & (0x80 >> (bit % 8))));
+  }
+  byId("result-source").textContent = source;
+  byId("copy").disabled = false;
+  byId("copy-label").textContent = "Copy hex";
+}
+
+async function compute(event) {
+  event?.preventDefault();
+  if (busy) return;
+  const hardware = byId("execution").value === "board";
+  showNotice();
+  setBusy(true);
+  stateLine(hardware ? "Transferring to FPGA…" : "Computing reference…");
+  try {
+    const message = await readField("message");
+    const reference = await sha256(message);
+    if (hardware) {
+      const digest = await board.compute(message, (sent, total) => {
+        stateLine("Transferring · " + sent.toLocaleString() + " / " + total.toLocaleString() + " bytes");
+      });
+      showDigest(digest, "FPGA board");
+      const matches = digest.length === reference.length && digest.every((byte, i) => byte === reference[i]);
+      stateLine(matches ? "Verified against browser reference" : "Digest mismatch", matches ? "" : "failure");
+      if (!matches) {
+        const hex = Array.from(reference, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        showNotice("Browser reference: " + hex, true);
+      }
+    } else {
+      showDigest(reference, "Browser reference");
+      stateLine("Reference digest ready");
+    }
+  } catch (error) {
+    stateLine(currentHex ? "Last completed digest · new run failed" : "Computation failed", "failure");
+    showNotice(error.message || "Unable to compute digest.", true);
+    if (!board.connected) byId("execution").value = "browser";
+  } finally {
+    setBusy(false);
+  }
+}
+
+form.addEventListener("submit", compute);
+form.addEventListener("input", fieldChanged);
+for (const button of document.querySelectorAll("[data-source]")) {
+  button.addEventListener("click", () => {
+    const { field, source: nextSource } = button.dataset;
+    if (source === nextSource) return;
+    source = nextSource;
+    for (const item of document.querySelectorAll('[data-field="' + field + '"]')) {
+      item.setAttribute("aria-pressed", String(item.dataset.source === source));
+    }
+    fieldChanged();
+  });
+}
+
+byId("connect").addEventListener("click", async () => {
+  if (busy) return;
+  showNotice();
+  setBusy(true);
+  try {
+    if (board.connected) {
+      await board.disconnect();
+      byId("execution").value = "browser";
+    } else {
+      if (!navigator.serial) throw new Error("Web Serial requires a supported browser such as Chrome or Edge, on localhost or HTTPS.");
+      await board.connect();
+      updateConnection();
+      byId("execution").value = "board";
+    }
+    markStale();
+  } catch (error) {
+    showNotice(error.name === "NotFoundError" ? "No board selected." : (error.message || "Board connection failed."), error.name !== "NotFoundError");
+  } finally {
+    setBusy(false);
+  }
+});
+
+byId("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(currentHex);
+    byId("copy-label").textContent = "Copied";
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { byId("copy-label").textContent = "Copy hex"; }, 1600);
+  } catch {
+    showNotice("Clipboard access is unavailable. Select the hexadecimal digest to copy it.", true);
+  }
+});
+
+byId("bit-grid").replaceChildren(...Array.from({ length: 256 }, () => document.createElement("i")));
+updateFields();
+compute();
+
+</script>
 </body>
 </html>
