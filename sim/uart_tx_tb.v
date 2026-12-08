@@ -10,7 +10,7 @@
 //   3. Back-to-back bytes (next tx_start as soon as tx_busy drops)
 //   4. tx_start pulsed and tx_data changed while tx_busy: ignored, frame not corrupted
 
-module uart_tb;
+module uart_tx_tb;
 
     parameter CLK_PERIOD = 10;                              // 10 ns = 100 MHz
     parameter CLKS_PER_BIT = 868;                           // 100 MHz / 115200 Baud

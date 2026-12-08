@@ -26,7 +26,7 @@ SRCS := $(wildcard $(FUNC_DIR)/*.v) \
 
 
 # Testbenches: sim/<name>.v, run with "make run-<name>"
-TBS := round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb uart_tb
+TBS := round_functions_tb round_core_tb message_schedule_tb k_rom_tb hash_state_tb padding_tb padding_schedule_tb sha256_tb uart_tx_tb
 
 # Python-generated test data
 MODEL_PY := $(MODEL_DIR)/sha256.py $(MODEL_DIR)/gen_trace.py
