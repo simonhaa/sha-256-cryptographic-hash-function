@@ -13,6 +13,10 @@ module sha256_top #(
     localparam CLKS_PER_BIT = CLK_FREQ / BAUD_RATE;
     localparam TIMEOUT      = CLK_FREQ / 10;        // used to check if theres a 100 ms gap mid message => abort
     
+    // Reset synchronizer (using switch 1)
+    wire rst_s1 = 1'b1, rst_s2 = 1'b1;
+    always @(posedge clk) begin rst_s1 <= rst; rst_s2 <= rst_s1; end
+
     // UART Wrapper
     wire [7:0]   rx_data;
     wire         rx_valid, rx_busy, framing_error;
@@ -21,7 +25,7 @@ module sha256_top #(
     wire [255:0] sha_digest;
 
     uart_wrapper #(.CLK_FREQ(CLK_FREQ), .BAUD_RATE(BAUD_RATE)) u_uart (
-        .clk(clk), .rst(rst),
+        .clk(clk), .rst(rst_s2),
         .rx(rx), .tx(tx),
         .rx_data(rx_data), .rx_valid(rx_valid),
         .rx_busy(rx_busy), .framing_error(framing_error),
@@ -60,7 +64,7 @@ module sha256_top #(
 
     // SHA instantiation
     sha256 core (
-        .clk(clk), .rst(rst | sha_abort),
+        .clk(clk), .rst(rst_s2 | sha_abort),
         .start(sha_start),
         .byte_in(hold), .byte_valid(sha_byte_valid), .last(sha_last),
         .ready(sha_ready), .done(sha_done), .digest(sha_digest)
@@ -71,7 +75,7 @@ module sha256_top #(
         sha_start       <= 1'b0;
         sha_abort       <= 1'b0;
         digest_valid    <= 1'b0;
-        if (rst) begin
+        if (rst_s2) begin
             state <= LEN;
             len_cnt <= 2'd0;
             pending <= 1'b0;
