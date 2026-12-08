@@ -165,12 +165,6 @@ module sha256_top_tb;
     integer first;
 
     initial begin
-`ifdef DUMP
-        $dumpfile("sha_uart_top_tb.vcd");
-        $dumpvars(0, sha_uart_top_tb);
-`endif
-        $display("CLKS_PER_BIT = %0d", CLKS_PER_BIT);
-
         // 1. Reset, then idle
         repeat (10) @(posedge clk);
         @(negedge clk) rst = 1'b0;

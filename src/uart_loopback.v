@@ -25,7 +25,7 @@ module uart_loopback#(
     parameter BAUD_RATE = 115200
     )(
     input wire clk,
-    input wire reset,
+    input wire rst,
     input wire rx,
     output wire tx,
     output reg overflow
@@ -57,7 +57,7 @@ module uart_loopback#(
         .BAUD_RATE(BAUD_RATE)
     ) receiver (
         .clk(clk),
-        .reset(reset),
+        .rst(rst),
         .rx(rx),
         .rx_data(rx_data),
         .rx_valid(rx_valid),
@@ -71,7 +71,7 @@ module uart_loopback#(
         .BAUD_RATE(BAUD_RATE)
     ) transmitter (
         .clk(clk),
-        .reset(reset),
+        .rst(rst),
         .tx_start(tx_start),
         .tx_data(tx_data),
         .tx(tx),
@@ -83,7 +83,7 @@ module uart_loopback#(
     always @(posedge clk) begin
 
         //reset all registers
-        if (reset) begin
+        if (rst) begin
             tx_data <= 0;
             tx_start <= 0;
             buffer <= 0;
