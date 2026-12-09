@@ -6,6 +6,16 @@
 
 ## **Project Overview:**
 
+This is our EC311 final project. It is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
+
+How it works:
+PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core
+                     <——UART—— (sends 32-byte digest back) <—————————┘
+
+After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), the Secure Hash Standard (SHS), which specifies the cryptographic hash algorithms that generate message digests, we drafted a block diagram that displayed how the hash function works:
+
+Next, we wrote a Python model (sha256.py) to get the general idea of how the hash function works, and checked it against Python's hash function from the hashlib standard library. 
+
 ## **How to run this project**:
 
 ### 1. Set up the board
@@ -61,3 +71,6 @@ Problem | Fix
 Worked once, then times out                 | A run was interrupted mid-message; flip SW0 up and down to reset.
 
 Board lost the design after unplugging      | FPGA configuration is lost on power-off; program it again (step 2).
+
+## Code Structure Overview
+
