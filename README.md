@@ -27,6 +27,14 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 
 ## **How to run this project**:
 
+### Browser demo on the test branch
+
+From the repository root, run `python demo/run_demo.py` with Python 3, Node.js 24 and either Vivado 2024.1 or Icarus Verilog. It runs the browser transport tests and the UART-to-SHA-256 Verilog testbench, then opens Hashbench on localhost. Use `--check-only` to exit after the tests. Keep the terminal open while using the page.
+
+In desktop Chrome or Edge, select **Browser reference** and compute `abc`. Switch to **File**, select `demo/message-56.txt`, and compute again. Its digest starts with `784f623b`, matching the 56-byte line in the Verilog simulation.
+
+For a live board, build with `vivado -mode batch -source board/build.tcl`, then use the steps below to program `build/nexys_a7/sha256_top.bit`. With SW0 down and the serial port available, click **Connect board**, select the board's port, and choose **Compute digest**. **Verified against browser reference** confirms all 32 returned bytes match. Hashbench accepts up to 65,535 bytes per FPGA transfer.
+
 ### 1. Set up the board
 1) Clone this repository in a folder
 2) Generate the bitstream
