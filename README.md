@@ -2,6 +2,8 @@
 
 ## **Team Members:** Simon Ha, Yicong Lei, Jerry Li, Mingchuan Li
 
+**Programming a Nexys A7-100T after cloning?** The `test` branch includes the [ready-to-program bitstream](board/sha256_top.bit). Follow [Set up the board](#1-set-up-the-board) to load it in Vivado and verify your first hash.
+
 ## Run the browser demo
 
 **Already have the `test` branch open?** From the repository folder, run this command to start Hashbench. The browser demo needs Python 3.8+ and desktop Chrome or Edge.
@@ -67,22 +69,30 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 ## **How to run this project**:
 
 ### 1. Set up the board
-1) Open a Vivado command prompt in the repository root on the `test` branch.
-2) Generate the bitstream with `vivado -mode batch -source board/build.tcl`.
-3) Set the **JP1 mode jumper** to **JTAG**
-4) Set **SW[0] down** (up holds the design in reset)
-5) Connect the board's **PROG/UART** micro-USB port to your computer and turn the power switch **on**
+
+From inside an existing clone, get the version that includes the bitstream:
+
+```powershell
+git fetch origin
+git switch test
+git pull --ff-only origin test
+```
+
+Use a **Nexys A7-100T** and a computer with Vivado Hardware Manager and the Digilent cable drivers installed. Connect a micro-USB **data cable** to **PROG/UART (J6)**, turn the board on, and slide **SW0 down**. SW0 up holds the hash engine in reset. JTAG programming works with JP1 in any position. [Nexys A7 reference manual, section 2.1](https://digilent.com/reference/_media/reference/programmable-logic/nexys-a7/nexys-a7_rm.pdf#page=9)
 
 ### 2. Program the FPGA
-1) In Vivado, open **Hardware Manager** -> **Open Target** -> **Auto Connect**.
-2) Click **Program Device**, select `build/nexys_a7/sha256_top.bit`, and click **Program**.
-3) Close the Hardware Manager so it releases the USB connection.
+
+1. On the Vivado welcome screen, select **Open Hardware Manager → Open Target → Auto Connect**.
+2. Right-click **xc7a100t** and choose **Program Device**. In **Bitstream file**, browse to **`board/sha256_top.bit`** inside your clone and click **Program**.
+3. Check that the board’s **DONE** LED lights. Close Hardware Manager and leave the board powered for the hash test below. After a power cycle, repeat these programming steps.
+
+**To rebuild after changing the Verilog or constraints**, run `vivado -mode batch -source board/build.tcl` from a Vivado command prompt at the repository root. After a successful build, select the new `build/nexys_a7/sha256_top.bit` in **Program Device**. The bundled copy in `board/` was built with Vivado 2024.1.
 
 ### Verify the board in Hashbench
 
-1. Open Hashbench on localhost in desktop Chrome or Edge. Close any serial terminal using the board.
+1. From the repository root, run `python -m http.server 8765 --bind 127.0.0.1 --directory web/dist`. Leave it running and open [Hashbench](http://127.0.0.1:8765/) in desktop Chrome or Edge. Close any serial terminal using the board.
 2. Click **Connect board**, choose the board's USB serial port, and confirm **Compute on** reads **FPGA board**.
-3. Use either input above and click **Compute digest**. **Verified against browser reference** means all 32 bytes returned by the FPGA match the browser's independent calculation. Hashbench accepts up to 65,535 bytes per FPGA transfer.
+3. Choose **Text**, enter `abc` with no trailing newline, and click **Compute digest**. Look for **Verified against browser reference** and a digest starting with `ba7816bf`. This confirms all 32 bytes returned by the FPGA match the browser's calculation. Hashbench accepts up to 65,535 bytes per FPGA transfer.
 4. Click **Disconnect board** to release the port before using the Python host.
 
 ### 3. Install pyserial for the optional Python host
