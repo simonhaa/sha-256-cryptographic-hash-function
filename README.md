@@ -2,14 +2,35 @@
 
 ## **Team Members:** Simon Ha, Yicong Lei, Jerry Li, Mingchuan Li
 
-## **Link to Project Demo Video:** [insert link here]
+## Run the browser demo
+
+Clone the `test` branch and run the launcher with Python 3.8+, Node.js 24, and either Icarus Verilog (`iverilog` and `vvp`) or Vivado 2024.1.
+
+```sh
+git clone --branch test https://github.com/simonhaa/sha-256-cryptographic-hash-function.git
+cd sha-256-cryptographic-hash-function
+python demo/run_demo.py
+```
+
+The launcher runs five browser tests with a simulated serial port and the Verilog testbench for the FPGA's UART pins. After both pass, it opens Hashbench at [localhost:8765](http://127.0.0.1:8765/). Keep the terminal open while using the page. To run just the automated checks, use `python demo/run_demo.py --check-only`.
+
+### Try two known inputs
+
+Choose **Browser reference** and click **Compute digest** for each input. This mode works without a board.
+
+| Input | Expected SHA-256 digest |
+| --- | --- |
+| **Text** · `abc` (three bytes, no newline) | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
+| **File** · [message-56.txt](demo/message-56.txt) | `784f623b787495078e93ff28a25b581df0584055a7e71d8cd90c454716b92f51` |
+
+The file contains the same 56 bytes as the simulation's `len 56` case. At 55 bytes the padding marker and length still fit in one SHA-256 block. At 56 bytes the length moves to a second block.
 
 ## **Project Overview:**
 
 This is our EC311 final project. It is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
 
 How it works:
-PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
+Hashbench or the Python host sends a four-byte big-endian length and the message over UART. The FPGA top module feeds the message into the SHA-256 core and returns its 32-byte digest over the same link.
 
 After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), the Secure Hash Standard (SHS), which specifies the cryptographic hash algorithms that generate message digests, we drafted a block diagram that displayed how the hash function works:
 
@@ -27,27 +48,26 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 
 ## **How to run this project**:
 
-### Browser demo on the test branch
-
-From the repository root, run `python demo/run_demo.py` with Python 3, Node.js 24 and either Vivado 2024.1 or Icarus Verilog. It runs the browser transport tests and the UART-to-SHA-256 Verilog testbench, then opens Hashbench on localhost. Use `--check-only` to exit after the tests. Keep the terminal open while using the page.
-
-In desktop Chrome or Edge, select **Browser reference** and compute `abc`. Switch to **File**, select `demo/message-56.txt`, and compute again. Its digest starts with `784f623b`, matching the 56-byte line in the Verilog simulation.
-
-For a live board, build with `vivado -mode batch -source board/build.tcl`, then use the steps below to program `build/nexys_a7/sha256_top.bit`. With SW0 down and the serial port available, click **Connect board**, select the board's port, and choose **Compute digest**. **Verified against browser reference** confirms all 32 returned bytes match. Hashbench accepts up to 65,535 bytes per FPGA transfer.
-
 ### 1. Set up the board
-1) Clone this repository in a folder
-2) Generate the bitstream
+1) Open a Vivado command prompt in the repository root on the `test` branch.
+2) Generate the bitstream with `vivado -mode batch -source board/build.tcl`.
 3) Set the **JP1 mode jumper** to **JTAG**
 4) Set **SW[0] down** (up holds the design in reset)
 5) Connect the board's **PROG/UART** micro-USB port to your computer and turn the power switch **on**
 
 ### 2. Program the FPGA
 1) In Vivado, open **Hardware Manager** -> **Open Target** -> **Auto Connect**.
-2) Click **Program Device**, select 'sha256_top.bit', and click **Program**.
+2) Click **Program Device**, select `build/nexys_a7/sha256_top.bit`, and click **Program**.
 3) Close the Hardware Manager so it releases the USB connection.
 
-### 3. Install Python and pyserial (if it isn't already installed)
+### Verify the board in Hashbench
+
+1. Open Hashbench on localhost in desktop Chrome or Edge. Close any serial terminal using the board.
+2. Click **Connect board**, choose the board's USB serial port, and confirm **Compute on** reads **FPGA board**.
+3. Use either input above and click **Compute digest**. **Verified against browser reference** means all 32 bytes returned by the FPGA match the browser's independent calculation. Hashbench accepts up to 65,535 bytes per FPGA transfer.
+4. Click **Disconnect board** to release the port before using the Python host.
+
+### 3. Install pyserial for the optional Python host
 1) Install Python 3 from python.org if 'python --version' doesn't work (on Windows, tick **"Add Python.exe to PATH"** in the installer).
 2) Install pyserial (Windows, in any terminal):
 ```python -m pip install pyserial```
@@ -90,4 +110,9 @@ Worked once, then times out                 | A run was interrupted mid-message;
 Board lost the design after unplugging      | FPGA configuration is lost on power-off; program it again (step 2).
 
 ## Code Structure Overview
+
+- [Hashbench](web/dist/index.html) provides text and file inputs, browser hashing, and the Web Serial connection.
+- [Browser tests](web/hash-api.test.mjs) exercise reference hashes, UART framing, fragmented replies, and connection failures.
+- [FPGA testbench](sim/sha256_top_tb.v) drives the UART pins and checks known digests, back-to-back messages, and timeout recovery.
+- [Demo launcher](demo/run_demo.py) runs both test suites and serves the page locally.
 
