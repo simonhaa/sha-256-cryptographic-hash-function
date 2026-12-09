@@ -4,19 +4,27 @@
 
 ## Run the browser demo
 
-Clone the `test` branch and run the launcher with Python 3.8+, Node.js 24, and either Icarus Verilog (`iverilog` and `vvp`) or Vivado 2024.1.
+**Already have the `test` branch open?** From the repository folder, run this command to start Hashbench. The browser demo needs Python 3.8+ and desktop Chrome or Edge.
 
-```sh
-git clone --branch test https://github.com/simonhaa/sha-256-cryptographic-hash-function.git
-cd sha-256-cryptographic-hash-function
-python demo/run_demo.py
+```powershell
+python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
 ```
 
-The launcher runs five browser tests with a simulated serial port and the Verilog testbench for the FPGA's UART pins. After both pass, it opens Hashbench at [localhost:8765](http://127.0.0.1:8765/). Keep the terminal open while using the page. To run just the automated checks, use `python demo/run_demo.py --check-only`.
+**Starting from a fresh folder?** Paste this whole block into PowerShell.
 
-### Try two known inputs
+```powershell
+git clone --branch test https://github.com/simonhaa/sha-256-cryptographic-hash-function.git
+cd sha-256-cryptographic-hash-function
+python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
+```
 
-Choose **Browser reference** and click **Compute digest** for each input. This mode works without a board.
+Open [Hashbench on localhost](http://127.0.0.1:8765/) in Chrome or Edge. Keep PowerShell open during the demo. Press **Ctrl+C** there when finished.
+
+### What to show on screen
+
+1. **Hash some text.** Choose **Text** and **Browser reference**. Enter `abc` with no trailing newline and click **Compute digest**. Point to **Reference digest ready** and the first eight hex digits, `ba7816bf`.
+2. **Hash a file.** Click **File**, choose `demo/message-56.txt` from the downloaded repository, and click **Compute digest** again. The input reads **56 bytes** and the digest starts with `784f623b`.
+3. **Repeat on the FPGA** if you have the programmed board connected. Leave the file selected, set **SW0 down**, click **Connect board**, and select its USB serial port. With **Compute on** showing **FPGA board**, click **Compute digest**. Point to **Verified against browser reference**. For the first board setup, follow [Set up the board](#1-set-up-the-board) below.
 
 | Input | Expected SHA-256 digest |
 | --- | --- |
@@ -24,6 +32,16 @@ Choose **Browser reference** and click **Compute digest** for each input. This m
 | **File** · [message-56.txt](demo/message-56.txt) | `784f623b787495078e93ff28a25b581df0584055a7e71d8cd90c454716b92f51` |
 
 The file contains the same 56 bytes as the simulation's `len 56` case. At 55 bytes the padding marker and length still fit in one SHA-256 block. At 56 bytes the length moves to a second block.
+
+### Show the testbench during the demo
+
+Leave the browser open. In a second terminal at the repository root, run the following with Node.js 24 and either Vivado 2024.1 or Icarus Verilog (`iverilog` and `vvp`) installed.
+
+```powershell
+python demo/run_demo.py --check-only
+```
+
+Find the `len 56  OK` result and compare its digest with the file result in the browser. The final line reads `PASS  |  Browser transport tests and FPGA RTL simulation`. For a single command that runs the tests and then opens the page, stop the standalone server and run `python demo/run_demo.py`.
 
 ## **Project Overview:**
 
