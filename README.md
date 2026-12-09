@@ -69,17 +69,39 @@ python host/sha_host.py COM4 --hex "4cace422e4a015a75492b3b3bbfbdf3758eaff4fe504
 
 Expected `MD`: `4d54b2d284a6794581224e08f675541c8feab6eefa3ac1cfe5da4e03e62f72e4`
 
-### Troubleshooting:
-Problem | Fix
-`timed out: got 0 of 32 digest bytes`       | Check SW0 is down, the port is the USB Serial Port, and the board was programmed.
+### Troubleshooting
 
-`could not open port` / `Access is denied`  | Another program has the port open — close Vivado's Hardware Manager or any serial monitor.
+| Problem | Fix |
+|---|---|
+| `timed out: got 0 of 32 digest bytes` | Check SW0 is down, the port is the USB Serial Port, and the board was programmed. |
+| `could not open port` / `Access is denied` | Another program has the port open. Close Vivado's Hardware Manager or any serial monitor. |
+| `Python was not found` (Windows) | Python isn't installed. Install it from python.org with "Add to PATH" ticked, then open a new terminal. |
+| Worked once, then times out | A run was interrupted mid-message. Flip SW0 up and down to reset. |
+| Board lost the design after unplugging | FPGA configuration is lost on power-off. Program it again (step 2). |
 
-`Python was not found` (Windows)            | Python isn't installed; install it from python.org with "Add to PATH" ticked, then open a new terminal.
+## **Code Structure Overview**
 
-Worked once, then times out                 | A run was interrupted mid-message; flip SW0 up and down to reset.
+### Top Module
+`sha256_top.v` connects the UART to the SHA-256 core and implements the host protocol: the PC sends a 4-byte message length (big-endian) + the message bytes, and the FPGA sends back the 32-byte digest. The FSM moves through `LEN` (collects the length), `START` (pulses the core's `start`), `DATA` (passes bytes to the core through a one-byte hold register, raising `last` on the final byte), `WAIT` (wait for `done`) and `REPLY` (raises `digest_valid` flag to hand digest to `uart_wrapper.v`). If the line goes quiet for 100 ms during the reception, the partial input is dropped and the core is reset. The `DRAIN` state ignores the input until the line is quiet. The external reset switch `SW0` passes through a two flip-flop synchronizer.
 
-Board lost the design after unplugging      | FPGA configuration is lost on power-off; program it again (step 2).
+### SHA-256 Core
+`sha256.v` is the hashing engine. It takes the message one byte at a time (`start`, `byte`, `byte_valid`, `last`, `ready`) and pads it. Bytes are collected in a 512-bit buffer. Each full 64-byte block is hashed as soon as it fills up. The final partial block is padded either in one block (tail of 0-55 bytes, `PAD`), or across two blocks when the 64-bit length doesn't fit (tail of 56-63 bytes, `EXTRA`). Each block takes 66 clock cycles: `LOAD` (1), `ROUNDS` (64, 1 round per cycle), `UPDATE` (1). `done` pulses for 1 cycle when `digest` holds the results.
 
-## Code Structure Overview
+`hash_state.v` holds the 256-bit values H0-H7. It loads the standard initial values (H_INIT) on reset or at the start of a message. Each block adds the working variables a-h into H with eight parallel 32-bit adders. Its output is the digest.
 
+`round_core.v` holds the eight working variables a-h and performs one compression round per cycle. On `load` it copies in the current hash state; on each `en` it computes the temporary word T1 = h + Σ1(e) + Ch(e,f,g) + K<sub>t</sub> + W<sub>t</sub> and T2 = Σ0(a) + Maj(a,b,c), then shifts the variables down and updates `a` and `e`. All additions are modulo 2<sup>32</sup>.
+
+`message_schedule.v` produces the 64 schedule words W<sub>t</sub> with a 16-word sliding window instead of storing all 64 in a register. On `load`, the 512-bit message block is copied to each slot in the window, with each slot holding a 32-bit word. On `shift`, it drops the oldest word and the newest word is computed with σ1(W<sub>t+14</sub>) + WW<sub>t+9</sub> + σ0(W<sub>t+1</sub>) + W<sub>t</sub>. The current word W<sub>t</sub> is always `win[0]`.
+
+`k_rom.v` is a combinational lookup table of 64 round constants K<sub>t</sub>, indexed by the round number.
+
+`padding.v` is purely combinational. It takes the final block's tail of up to 55 bytes, copies it to the top of a 512-bit block, appends the `1` bit, and writes the length in the bottom 64 bits. Since this module only sees the tail, `sha256.v` replaces those 64 bits with the full message length.
+
+`round_functions/` contains the SHA-256 logic functions (FIPS 180-4, Section 4.1.2):
+- `rotr.v`: 32-bit rotate right by a parameter `N`
+- `big_sigma0.v`: Σ0(x) = ROTR<sup>2</sup>(x) ⊕ ROTR<sup>13</sup>(x) ⊕ ROTR<sup>22</sup>(x)
+- `big_sigma1.v`: Σ1(x) = ROTR<sup>6</sup>(x) ⊕ ROTR<sup>11</sup>(x) ⊕ ROTR<sup>25</sup>(x)
+- `sigma0.v`: σ0(x) = ROTR<sup>7</sup>(x) ⊕ ROTR<sup>18</sup>(x) ⊕ SHR<sup>3</sup>(x)
+- `sigma1.v`: σ1(x) = ROTR<sup>17</sup>(x) ⊕ ROTR<sup>19</sup>(x) ⊕ SHR<sup>10</sup>(x)
+- `ch.v`: Ch(x,y,z) = (x ∧ y) ⊕ (¬x ∧ z)
+- `maj.v`: Maj(x,y,z) = (x ∧ y) ⊕ (x ∧ z) ⊕ (y ∧ z)
