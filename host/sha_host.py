@@ -23,9 +23,9 @@ BAUD = 115200
 
 
 def fpga_sha256(port: serial.Serial, msg: bytes) -> bytes:
-    port.reset_input_buffer()
-    port.write(struct.pack(">I", len(msg)) + msg)
-    digest = port.read(32)
+    port.reset_input_buffer()                           # 1. clear's old bytes
+    port.write(struct.pack(">I", len(msg)) + msg)       # 2. send length + message
+    digest = port.read(32)                              # 3. wait for digest back
     if len(digest) != 32:
         raise RuntimeError(f"timed out: got {len(digest)} of 32 digest bytes")
     return digest
@@ -55,8 +55,8 @@ def main() -> None:
     timeout = 2 + (len(msg) + 36) * 10 / BAUD * 1.5
 
     with serial.Serial(args.port, BAUD, timeout=timeout) as port:
-        got = fpga_sha256(port, msg)
-    want = hashlib.sha256(msg).digest()
+        got = fpga_sha256(port, msg)                # Our SHA-256's 32-byte digest
+    want = hashlib.sha256(msg).digest()             # Python's own 32-byte digest
 
     print(f"length : {len(msg)} bytes")
     print(f"FPGA   : {got.hex()}")
