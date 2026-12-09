@@ -9,12 +9,21 @@
 This is our EC311 final project. It is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
 
 How it works:
-PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core
-                     <——UART—— (sends 32-byte digest back) <—————————┘
+PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
 
 After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), the Secure Hash Standard (SHS), which specifies the cryptographic hash algorithms that generate message digests, we drafted a block diagram that displayed how the hash function works:
 
-Next, we wrote a Python model (sha256.py) to get the general idea of how the hash function works, and checked it against Python's hash function from the hashlib standard library. 
+<p align="center">
+  <img width="790" height="540" alt="sha256_block_diagram drawio" src="https://github.com/user-attachments/assets/c5369fae-d277-474f-a427-adf22326668b" />
+</p>
+
+Next, we created a plain reference model in Python (`model/sha256.py`) that was written directly off of NIST's specifications, and checked it against Python's built-in `hashlib`. Alongside it, the trace script `model/gen_trace.py` runs the model on three given messages and records every round's values to (schedule word W, constant K, and the working variables a—h) into `sim/trace_*.hex`. These traces let us check our Verilog round logic one round at a time.
+
+We began drafting our actual hardware implementation starting from the ground up. The round core's functions in `round_functions/`, the round core itself `round_core.v`, the message schedule `message_schedule`, the hash state `hash_state.v`, the k-rom constants `k_rom.v`, the padding `padding.v`, and the sha256 control fsm `sha256.v` were then built and tested, each with their own self-checking testbenches under the `sim/` folder. The core takes the message one byte at a time, pads it, and runs the 64 compression rounds on each 512-bit message block, taking about 66 clock cycles per block (with the last block taking 67 cycles). 
+
+Communication between the PC goes through a UART made up of `src/uart_rx.v`, `uart_tx.v`, and `uart_wrapper.v`. It runs at 115,200 baud in the standard 8N1 format (8 data bits, no parity bit, 1 stop bit), and the wrapper sends the 32-byte digest to the PC after the hashing is done. The top module `src/sha256_top.v` connects the UART to the core and defines this following protocol: PC sends a 4-byte message length followed by the actual message, and then the FPGA sends back the computed digest. The top module also synchronizes the reset input, drops a message if the line goes quiet for 100 ms during the reception, and recovers from framing errors.
+
+On the PC side, the host `host/sha_host.py` sends a message as text, as hex bytes (--hex) or from a file (--file), and checks the digest against `hashlib`. Finally, `constraints/Nexys-A7-100T-Master.xdc` maps the design's clock, reset switch (SW0), and UART signals to the FPGA board's pins.
 
 ## **How to run this project**:
 
