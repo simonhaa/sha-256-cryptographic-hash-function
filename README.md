@@ -33,17 +33,7 @@ Open [Hashbench on localhost](http://127.0.0.1:8765/) in Chrome or Edge. Keep Po
 | **Text** · `abc` (three bytes, no newline) | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad` |
 | **File** · [message-56.txt](demo/message-56.txt) | `784f623b787495078e93ff28a25b581df0584055a7e71d8cd90c454716b92f51` |
 
-The file contains the same 56 bytes as the simulation's `len 56` case. At 55 bytes the padding marker and length still fit in one SHA-256 block. At 56 bytes the length moves to a second block.
-
-### Show the testbench during the demo
-
-Leave the browser open. In a second terminal at the repository root, run the following with Node.js 24 and either Vivado 2024.1 or Icarus Verilog (`iverilog` and `vvp`) installed.
-
-```powershell
-python demo/run_demo.py --check-only
-```
-
-Find the `len 56  OK` result and compare its digest with the file result in the browser. The final line reads `PASS  |  Browser transport tests and FPGA RTL simulation`. For a single command that runs the tests and then opens the page, stop the standalone server and run `python demo/run_demo.py`.
+At 55 bytes the padding marker and length still fit in one SHA-256 block. At 56 bytes the length moves to a second block.
 
 ## **Project Overview:**
 
@@ -60,7 +50,7 @@ After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.
 
 Next, we created a plain reference model in Python (`model/sha256.py`) that was written directly off of NIST's specifications, and checked it against Python's built-in `hashlib`. Alongside it, the trace script `model/gen_trace.py` runs the model on three given messages and records every round's values to (schedule word W, constant K, and the working variables a—h) into `sim/trace_*.hex`. These traces let us check our Verilog round logic one round at a time.
 
-We began drafting our actual hardware implementation starting from the ground up. The round core's functions in `round_functions/`, the round core itself `round_core.v`, the message schedule `message_schedule`, the hash state `hash_state.v`, the k-rom constants `k_rom.v`, the padding `padding.v`, and the sha256 control fsm `sha256.v` were then built and tested, each with their own self-checking testbenches under the `sim/` folder. The core takes the message one byte at a time, pads it, and runs the 64 compression rounds on each 512-bit message block, taking about 66 clock cycles per block (with the last block taking 67 cycles). 
+We began drafting our actual hardware implementation starting from the ground up. The round core's functions in `round_functions/`, the round core itself `round_core.v`, the message schedule `message_schedule`, the hash state `hash_state.v`, the k-rom constants `k_rom.v`, the padding `padding.v`, and the sha256 control fsm `sha256.v` form the hardware SHA-256 core. The core takes the message one byte at a time, pads it, and runs the 64 compression rounds on each 512-bit message block, taking about 66 clock cycles per block (with the last block taking 67 cycles).
 
 Communication between the PC goes through a UART made up of `src/uart_rx.v`, `uart_tx.v`, and `uart_wrapper.v`. It runs at 115,200 baud in the standard 8N1 format (8 data bits, no parity bit, 1 stop bit), and the wrapper sends the 32-byte digest to the PC after the hashing is done. The top module `src/sha256_top.v` connects the UART to the core and defines this following protocol: PC sends a 4-byte message length followed by the actual message, and then the FPGA sends back the computed digest. The top module also synchronizes the reset input, drops a message if the line goes quiet for 100 ms during the reception, and recovers from framing errors.
 
@@ -140,7 +130,4 @@ Board lost the design after unplugging      | FPGA configuration is lost on powe
 ## Code Structure Overview
 
 - [Hashbench](web/dist/index.html) provides text and file inputs, browser hashing, and the Web Serial connection.
-- [Browser tests](web/hash-api.test.mjs) exercise reference hashes, UART framing, fragmented replies, and connection failures.
-- [FPGA testbench](sim/sha256_top_tb.v) drives the UART pins and checks known digests, back-to-back messages, and timeout recovery.
-- [Demo launcher](demo/run_demo.py) runs both test suites and serves the page locally.
-
+- [Demo launcher](demo/run_demo.py) opens Hashbench on localhost. From the repository root, run `python demo/run_demo.py`.
