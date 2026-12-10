@@ -2,7 +2,7 @@
 
 ## **Team Members:** Simon Ha, Yicong Lei, Jerry Li, Mingchuan Li
 
-## **Link to Project Demo Video:** [insert link here]
+## **Link to Project Demo Video:** https://drive.google.com/file/d/1Y6-bzv-Jdsk5qKgUHaW_q2B_U09VU-QD/view?usp=drive_link
 
 ## **Project Overview:**
 
