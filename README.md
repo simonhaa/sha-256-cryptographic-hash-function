@@ -9,7 +9,7 @@
 This is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
 
 **How it works**:
-PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
+Hashbench or the Python host sends the message over USB serial. The FPGA computes SHA-256 and returns the 32-byte digest to the same host.
 <p align="center">
   <img width="741" height="421" alt="sha256 drawio (1)" src="https://github.com/user-attachments/assets/99cd5b6d-0e17-423f-b262-05635dc54083" />
 </p>
@@ -32,10 +32,16 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 
 ### Run Hashbench and connect the FPGA
 
-From the repository folder on the `lmc` branch, start the browser demo with Python 3.8 or later:
+Hashbench is included on `main`. For a fresh clone, run:
 
 ```powershell
-git switch lmc
+git clone https://github.com/simonhaa/sha-256-cryptographic-hash-function.git
+cd sha-256-cryptographic-hash-function
+```
+
+If you already have a clone, run `git switch main` and `git pull --ff-only origin main` from the repository folder. Start Hashbench from that folder with Python 3.8 or later:
+
+```powershell
 python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
 ```
 
@@ -48,7 +54,7 @@ Leave the terminal open and open [Hashbench on localhost](http://127.0.0.1:8765/
 
 ### 1. Set up the board
 1) Clone this repository in a folder
-2) Generate the bitstream
+2) Use the prebuilt Nexys A7-100T bitstream linked above or generate one in Vivado from `src/` with `sha256_top` as the top module and `constraints/Nexys-A7-100T-Master.xdc` as the constraints file.
 3) Set the **JP1 mode jumper** to **JTAG**
 4) Set **SW[0] down** (up holds the design in reset)
 5) Connect the board's **PROG/UART** micro-USB port to your computer and turn the power switch **on**
@@ -58,7 +64,7 @@ Leave the terminal open and open [Hashbench on localhost](http://127.0.0.1:8765/
 2) Click **Program Device**, select 'sha256_top.bit', and click **Program**.
 3) Close the Hardware Manager so it releases the USB connection.
 
-### 3. Install Python and pyserial (if it isn't already installed)
+### 3. Install Python and pyserial for the optional terminal host
 1) Install Python 3 from python.org if 'python --version' doesn't work (on Windows, tick **"Add Python.exe to PATH"** in the installer).
 2) Install pyserial (Windows, in any terminal):
 ```
