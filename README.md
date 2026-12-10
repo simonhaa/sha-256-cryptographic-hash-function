@@ -28,70 +28,70 @@ Communication between the PC goes through a UART made up of `src/uart_rx.v`, `ua
 
 On the PC side, the host `host/sha_host.py` sends a message as text, as hex bytes (--hex) or from a file (--file), and checks the digest against `hashlib`. Finally, `constraints/Nexys-A7-100T-Master.xdc` maps the design's clock, reset switch (SW0), and UART signals to the FPGA board's pins.
 
+For a graphical alternative to the command-line host, Hashbench (`web/dist/index.html`) is a single-page browser interface that speaks the same protocol. It connects to the board through the browser's Web Serial API, sends a typed message or a file, shows the returned digest in hexadecimal and as a 256-bit pattern, and checks it against a SHA-256 digest computed in the browser. It can also compute the browser reference on its own, without a board.
+
 ## **How to run this project**:
 
-### Run Hashbench and connect the FPGA
-
-Hashbench is included on `main`. For a fresh clone, run:
-
+### 1. Get the code
+For a fresh clone:
 ```powershell
 git clone https://github.com/simonhaa/sha-256-cryptographic-hash-function.git
 cd sha-256-cryptographic-hash-function
 ```
+If you already have a clone, run `git switch main` and `git pull --ff-only origin main` from the repository folder.
 
-If you already have a clone, run `git switch main` and `git pull --ff-only origin main` from the repository folder. Start Hashbench from that folder with Python 3.8 or later:
+### 2. Set up the board
+1. Set the **JP1 mode jumper** to **JTAG**.
+2. Set **SW0 down** (up holds the design in reset).
+3. Connect the board's **PROG/UART** micro-USB port to your computer with a micro-USB data cable and turn the power switch **on**.
 
-```powershell
-python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
-```
+### 3. Program the FPGA
+Use the [prebuilt Nexys A7-100T bitstream](https://github.com/simonhaa/sha-256-cryptographic-hash-function/blob/d2fcb2d36ae350a97a559650bf31db18ad572c79/board/sha256_top.bit), or generate one in Vivado from `src/` with `sha256_top` as the top module and `constraints/Nexys-A7-100T-Master.xdc` as the constraints file.
+1. In Vivado, open **Hardware Manager** → **Open Target** → **Auto Connect**.
+2. Click **Program Device**, select `sha256_top.bit`, and click **Program**.
+3. Close the Hardware Manager so it releases the USB connection.
 
-Leave the terminal open and open [Hashbench on localhost](http://127.0.0.1:8765/) in desktop Chrome or Edge. To try it before connecting the board, choose **Browser reference** under **Compute on**.
+### 4. Hash a message
+Use either the browser (4A) or the command line (4B). Only one of them can use the board's serial port at a time, and any serial terminal using the board must be closed first.
 
-1. Connect the Nexys A7-100T to your computer with a micro-USB data cable in the **PROG/UART** port. Turn the board on and set **SW0 down**. If it needs programming, load the [Nexys A7-100T bitstream](https://github.com/simonhaa/sha-256-cryptographic-hash-function/blob/d2fcb2d36ae350a97a559650bf31db18ad572c79/board/sha256_top.bit) using [Vivado Hardware Manager](#2-program-the-fpga).
-2. Close any serial terminal using the board. In Hashbench, click **Connect board**, select the board’s USB serial port, and confirm **Compute on** shows **FPGA board**. On Windows, **Device Manager → Ports (COM & LPT)** shows the board’s COM number.
-3. Choose **Text**, type `abc` with no spaces or newline, and click **Compute digest**. The digest should start with `ba7816bf`. **Verified against browser reference** means all 32 bytes from the FPGA match the browser’s calculation.
-4. Click **Disconnect board** when finished or before using the Python serial host. To stop the web server, press **Ctrl+C** in the terminal.
+#### 4A. Hashbench (browser)
+1. From the repository folder, start the web server with Python 3.8 or later:
+   ```powershell
+   python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
+   ```
+2. Leave the terminal open and open [Hashbench on localhost](http://127.0.0.1:8765/) in desktop Chrome or Edge.
+3. Click **Connect board**, select the board's USB serial port, and confirm **Compute on** shows **FPGA board**.
+4. Choose **Text**, type `abc` with no spaces or newline, and click **Compute digest**. The digest should start with `ba7816bf`. **Verified against browser reference** means all 32 bytes from the FPGA match the browser's calculation.
+5. Click **Disconnect board** when finished or before using the Python host. To stop the web server, press **Ctrl+C** in the terminal.
 
-### 1. Set up the board
-1) Clone this repository in a folder
-2) Use the prebuilt Nexys A7-100T bitstream linked above or generate one in Vivado from `src/` with `sha256_top` as the top module and `constraints/Nexys-A7-100T-Master.xdc` as the constraints file.
-3) Set the **JP1 mode jumper** to **JTAG**
-4) Set **SW[0] down** (up holds the design in reset)
-5) Connect the board's **PROG/UART** micro-USB port to your computer and turn the power switch **on**
+To try Hashbench without a board, choose **Browser reference** under **Compute on**.
 
-### 2. Program the FPGA
-1) In Vivado, open **Hardware Manager** -> **Open Target** -> **Auto Connect**.
-2) Click **Program Device**, select 'sha256_top.bit', and click **Program**.
-3) Close the Hardware Manager so it releases the USB connection.
-
-### 3. Install Python and pyserial for the optional terminal host
-1) Install Python 3 from python.org if 'python --version' doesn't work (on Windows, tick **"Add Python.exe to PATH"** in the installer).
-2) Install pyserial (Windows, in any terminal):
-```
-python -m pip install pyserial
-```
-
-### 4. Find the board's serial port
-- **Windows:** Device Manager -> Ports (COM & LPT) -> USB Serial Port (COM**x**)
-- **macOS:** `ls /dev/cu.usbserial-*` -> use the one ending in **B**
-- **Either:** `python -m serial.tools.list_ports -v`
-
-### 5. Hash a message
-From the repo folder (replace `COM4` with your port):
-```
-python host/sha_host.py COM4 "abc"
-```
+#### 4B. Python host (command line)
+1. Install Python 3 from python.org if `python --version` doesn't work (on Windows, tick **"Add python.exe to PATH"** in the installer).
+2. Install pyserial:
+   ```powershell
+   python -m pip install pyserial
+   ```
+3. Find the board's serial port ([section 5](#5-find-the-boards-serial-port)), then run this from the repository folder, replacing `COM4` with your port:
+   ```powershell
+   python host/sha_host.py COM4 "abc"
+   ```
 
 Expected output:
-```bash
+```text
 length : 3 bytes
 FPGA   : ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 hashlib: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 PASS
 ```
-`PASS` means the FPGA's digest matches Python's `hashlib`
+`PASS` means the FPGA's digest matches Python's `hashlib`.
 
-### 6. Run NIST Test Vectors
+### 5. Find the board's serial port
+- **Windows:** Device Manager → Ports (COM & LPT) → **USB Serial Port (COM*x*)**
+- **macOS:** `ls /dev/cu.usbserial-*` → use the one ending in **B**
+- **Either:** `python -m serial.tools.list_ports -v`
+
+### 6. Run NIST test vectors
 Copy a `Msg` value from NIST's `SHA256ShortMsg.rsp` and compare the result with its `MD`:
 ```bash
 python host/sha_host.py COM4 --hex "4cace422e4a015a75492b3b3bbfbdf3758eaff4fe504b46a26c90dacc119fa9050f603d2b58b398cad6d6d9fa922a154d9e0bc4389968274b0"
@@ -106,9 +106,23 @@ Expected `MD`: `4d54b2d284a6794581224e08f675541c8feab6eefa3ac1cfe5da4e03e62f72e4
 | `could not open port` / `Access is denied` | Another program has the port open. Close Vivado's Hardware Manager or any serial monitor. |
 | `Python was not found` (Windows) | Python isn't installed. Install it from python.org with "Add to PATH" ticked, then open a new terminal. |
 | Worked once, then times out | A run was interrupted mid-message. Flip SW0 up and down to reset. |
-| Board lost the design after unplugging | FPGA configuration is lost on power-off. Program it again (step 2). |
+| Board lost the design after unplugging | FPGA configuration is lost on power-off. Program it again (section 3). |
 
 ## **Code Structure Overview**
+
+### Repository Layout
+```text
+sha-256-cryptographic-hash-function/
+├── src/              Verilog design: SHA-256 core, UART and top module
+│   └── round_functions/
+├── sim/              testbenches (<module>_tb.v) and trace_*.hex test data
+├── model/            Python reference model and trace generator
+├── host/             sha_host.py, the command-line host
+├── web/dist/         Hashbench browser interface (index.html)
+├── constraints/      Nexys A7-100T pin constraints
+├── build/            simulation output (generated by make)
+└── Makefile          make (all testbenches) / make run-<testbench>
+```
 
 ### Top Module
 `sha256_top.v` connects the UART to the SHA-256 core and implements the host protocol: the PC sends a 4-byte message length (big-endian) + the message bytes, and the FPGA sends back the 32-byte digest. The FSM moves through `LEN` (collects the length), `START` (pulses the core's `start`), `DATA` (passes bytes to the core through a one-byte hold register, raising `last` on the final byte), `WAIT` (wait for `done`) and `REPLY` (raises `digest_valid` flag to hand digest to `uart_wrapper.v`). If the line goes quiet for 100 ms during the reception, the partial input is dropped and the core is reset. The `DRAIN` state ignores the input until the line is quiet. The external reset switch `SW0` passes through a two flip-flop synchronizer.
@@ -148,6 +162,9 @@ Expected `MD`: `4d54b2d284a6794581224e08f675541c8feab6eefa3ac1cfe5da4e03e62f72e4
 `host/sha_host.py` runs on the PC. It sends a message as text, hex (`--hex`, for NIST test vectors) or a file (`--file`), reads the 32-byte digest back, and checks it against Python's `hashlib`.
 
 `model/sha256.py` is a plain Python reference of the SHA-256 hash function, written from FIPS 180-4 and verified against `hashlib`. `model/gen_trace.py` runs on three single-block messages and writes every round's values (W<sub>t</sub>, K<sub>t</sub>, a-h) to `sim/trace_*.hex`, which `round_core_tb` and `message_schedule_tb` compare every round.
+
+### Web Interface
+`web/dist/index.html` (Hashbench) is a self-contained web page, with its HTML, CSS and JavaScript in one file and no build step or external libraries. It does in the browser what `host/sha_host.py` does from the command line: it opens the board's serial port with the Web Serial API (115,200 baud, 8N1), sends the 4-byte big-endian length followed by the message, and reads back exactly 32 bytes. Every result is compared with a reference digest from the browser's built-in `crypto.subtle.digest("SHA-256")`; on a mismatch, both digests are shown. Messages can be typed as UTF-8 text or loaded from a file, up to 65,535 bytes per FPGA transfer, and a transfer that doesn't finish within its expected time on the wire plus 5 seconds is aborted. Web Serial only works in desktop Chrome or Edge on `localhost` or HTTPS, so the page is served locally with `python -m http.server` (see [4A. Hashbench](#4a-hashbench-browser)).
 
 ### Constraints and Testbenches
 `constraints/Nexys-A7-100T-Master.xdc` maps the 100 MHz clock (E3), reset switch SW0 (J15) and the USB-UART lines (C4 -> `rx`, D4 -> `tx`).
