@@ -6,9 +6,9 @@
 
 ## **Project Overview:**
 
-This is our EC311 final project. It is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
+This is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
 
-How it works:
+**How it works**:
 PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
 <p align="center">
   <img width="741" height="421" alt="sha256 drawio (1)" src="https://github.com/user-attachments/assets/99cd5b6d-0e17-423f-b262-05635dc54083" />
