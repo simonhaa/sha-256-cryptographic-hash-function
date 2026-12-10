@@ -30,6 +30,22 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 
 ## **How to run this project**:
 
+### Run Hashbench and connect the FPGA
+
+From the repository folder on the `lmc` branch, start the browser demo with Python 3.8 or later:
+
+```powershell
+git switch lmc
+python -m http.server 8765 --bind 127.0.0.1 --directory web/dist
+```
+
+Leave the terminal open and open [Hashbench on localhost](http://127.0.0.1:8765/) in desktop Chrome or Edge. To try it before connecting the board, choose **Browser reference** under **Compute on**.
+
+1. Connect the Nexys A7-100T to your computer with a micro-USB data cable in the **PROG/UART** port. Turn the board on and set **SW0 down**. If it needs programming, load the [Nexys A7-100T bitstream](https://github.com/simonhaa/sha-256-cryptographic-hash-function/blob/d2fcb2d36ae350a97a559650bf31db18ad572c79/board/sha256_top.bit) using [Vivado Hardware Manager](#2-program-the-fpga).
+2. Close any serial terminal using the board. In Hashbench, click **Connect board**, select the board’s USB serial port, and confirm **Compute on** shows **FPGA board**. On Windows, **Device Manager → Ports (COM & LPT)** shows the board’s COM number.
+3. Choose **Text**, type `abc` with no spaces or newline, and click **Compute digest**. The digest should start with `ba7816bf`. **Verified against browser reference** means all 32 bytes from the FPGA match the browser’s calculation.
+4. Click **Disconnect board** when finished or before using the Python serial host. To stop the web server, press **Ctrl+C** in the terminal.
+
 ### 1. Set up the board
 1) Clone this repository in a folder
 2) Generate the bitstream
