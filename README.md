@@ -12,7 +12,7 @@ This is a hardware implementation of the SHA-256 hash function written in Verilo
 PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
 <p align="center">
   <img width="741" height="421" alt="sha256 drawio (1)" src="https://github.com/user-attachments/assets/99cd5b6d-0e17-423f-b262-05635dc54083" />
-</p>p>
+</p>
 
 After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), the Secure Hash Standard (SHS), which specifies the cryptographic hash algorithms that generate message digests, we drafted a block diagram that displayed how the hash function works:
 
@@ -45,7 +45,9 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 ### 3. Install Python and pyserial (if it isn't already installed)
 1) Install Python 3 from python.org if 'python --version' doesn't work (on Windows, tick **"Add Python.exe to PATH"** in the installer).
 2) Install pyserial (Windows, in any terminal):
-```python -m pip install pyserial```
+```
+python -m pip install pyserial
+```
 
 ### 4. Find the board's serial port
 - **Windows:** Device Manager -> Ports (COM & LPT) -> USB Serial Port (COM**x**)
@@ -54,22 +56,24 @@ On the PC side, the host `host/sha_host.py` sends a message as text, as hex byte
 
 ### 5. Hash a message
 From the repo folder (replace `COM4` with your port):
-
-`python host/sha_host.py COM4 "abc"`
+```
+python host/sha_host.py COM4 "abc"
+```
 
 Expected output:
-
+```bash
 length : 3 bytes
 FPGA   : ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 hashlib: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
 PASS
+```
 `PASS` means the FPGA's digest matches Python's `hashlib`
 
 ### 6. Run NIST Test Vectors
 Copy a `Msg` value from NIST's `SHA256ShortMsg.rsp` and compare the result with its `MD`:
-
+```bash
 python host/sha_host.py COM4 --hex "4cace422e4a015a75492b3b3bbfbdf3758eaff4fe504b46a26c90dacc119fa9050f603d2b58b398cad6d6d9fa922a154d9e0bc4389968274b0"
-
+```
 Expected `MD`: `4d54b2d284a6794581224e08f675541c8feab6eefa3ac1cfe5da4e03e62f72e4`
 
 ### Troubleshooting
