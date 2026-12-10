@@ -105,3 +105,22 @@ Expected `MD`: `4d54b2d284a6794581224e08f675541c8feab6eefa3ac1cfe5da4e03e62f72e4
 - `sigma1.v`: σ1(x) = ROTR<sup>17</sup>(x) ⊕ ROTR<sup>19</sup>(x) ⊕ SHR<sup>10</sup>(x)
 - `ch.v`: Ch(x,y,z) = (x ∧ y) ⊕ (¬x ∧ z)
 - `maj.v`: Maj(x,y,z) = (x ∧ y) ⊕ (x ∧ z) ⊕ (y ∧ z)
+
+### UART
+`uart_rx.v` receives 8N1 serial data (8 data bits, no parity bit, 1 stop bit) at `BAUD_RATE`. The incoming line passes through a two flip-flop synchronizer, the start bit is confirmed at its midpoint, and each data bit is sampled in the middle of their bit times. It pulses `rx_valid` for one cycle per valid byte, or `framing_error` if the stop bit is 0. If `framing_error` occurs, it waits until the line is high.
+
+`uart_tx.v` sends one byte per `tx_start` pulse, 8 data bits (LSB first), and a stop bit. `tx_busy` is high for the whole frame and `tx_done` is pulsed when it ends. The line idles high.
+
+`uart_wrapper.v` combines both `uart_rx` and `uart_tx`. It passes the received bytes to `sha256_top.v`, and when `digest_valid` is pulsed from the top module, it latches the 256-bit digest and sends it as 32 bytes, MSB first. `digest_ready` is high whenever it can accept a new digest.
+
+`uart_loopback.v` is a test module that checks whether `uart_rx` and `uart_tx` work together. It sends every received byte back to the PC through a one-byte buffer and raises `overflow` if a byte arrives while the buffer is full.
+
+### Host and Model
+`host/sha_host.py` runs on the PC. It sends a message as text, hex (`--hex`, for NIST test vectors) or a file (`--file`), reads the 32-byte digest back, and checks it against Python's `hashlib`.
+
+`model/sha256.py` is a plain Python reference of the SHA-256 hash function, written from FIPS 180-4 and verified against `hashlib`. `model/gen_trace.py` runs on three single-block messages and writes every round's values (W<sub>t</sub>, K<sub>t</sub>, a-h) to `sim/trace_*.hex`, which `round_core_tb` and `message_schedule_tb` compare every round.
+
+### Constraints and Testbenches
+`constraints/Nexys-A7-100T-Master.xdc` maps the 100 MHz clock (E3), reset switch SW0 (J15) and the USB-UART lines (C4 -> `rx`, D4 -> `tx`).
+
+`sim/` holds a testbench for each module (`<module>_tb.v`). `sha256_tb` checks the full core on 13 messages from 0 to 300 bytes, covering all types of padding boundaries, and `sha256_top_tb` tests the whole design through the serial pins against digests computed with `hashlib`. Testbenches can be run all by `make`; specific testbenches can be run by `make run-<name>`.
