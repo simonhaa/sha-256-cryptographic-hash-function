@@ -201,7 +201,6 @@ input::file-selector-button { padding: 5px 8px; border: 1px solid var(--border);
     </div>
   </main>
   <script id="transport">
-const EMPTY = new Uint8Array();
 async function sha256(bytes) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 }
@@ -217,25 +216,18 @@ async function timed(operation, milliseconds = 5000) {
   }
 }
 
-// Keep extra bytes from a single USB read (status and digest can arrive together).
-function bufferedReader(reader) {
-  let pending = EMPTY;
-  return async function read(count) {
-    const result = new Uint8Array(count);
-    let offset = 0;
-    while (offset < count) {
-      if (!pending.length) {
-        const {value, done} = await timed(reader.read());
-        if (done) throw new Error("The serial connection closed.");
-        pending = value;
-      }
-      const n = Math.min(pending.length, count - offset);
-      result.set(pending.subarray(0, n), offset);
-      pending = pending.subarray(n);
-      offset += n;
-    }
-    return result;
-  };
+// sha256_top returns exactly 32 raw bytes, possibly split across USB reads.
+async function readDigest(reader) {
+  const digest = new Uint8Array(32);
+  let offset = 0;
+  while (offset < digest.length) {
+    const {value, done} = await reader.read();
+    if (done) throw new Error("The serial connection closed.");
+    if (value.length > digest.length - offset) throw new Error("Unexpected bytes after the digest.");
+    digest.set(value, offset);
+    offset += value.length;
+  }
+  return digest;
 }
 
 class BoardConnection {
@@ -268,7 +260,7 @@ class BoardConnection {
     this.port = null;
   }
   async compute(message, onProgress = () => {}) {
-    if (message.length > 65535) throw new Error("FPGA messages are limited to 65,535 bytes.");
+    if (message.length > 65535) throw new Error("Hashbench accepts up to 65,535 bytes per FPGA transfer.");
     const port = this.port;
     if (!port) throw new Error("Connect the FPGA first.");
     if (this.active) throw new Error("A board transfer is already running.");
@@ -277,33 +269,20 @@ class BoardConnection {
     try {
       reader = port.readable.getReader();
       writer = port.writable.getWriter();
-      const read = bufferedReader(reader);
-      async function expect(expected) {
-        const [status] = await read(1);
-        if (status === 0x15) throw new Error("The FPGA rejected this command. Check the loaded bitstream.");
-        if (status !== expected) throw new Error("Unexpected serial response.");
-      }
-      const header = new Uint8Array(5);
-      const lengths = new DataView(header.buffer);
-      header[0] = 1;
-      lengths.setUint16(3, message.length);
-      await timed(writer.write(header));
-      let sent = 0;
-      for (let i = 0; i < message.length; i += 16) {
-        await expect(0x06);
-        const part = message.subarray(i, i + 16);
-        await timed(writer.write(part));
-        sent += part.length;
-        onProgress(sent, message.length);
-      }
-      await expect(0x00);
-      return await read(32);
+      const frame = new Uint8Array(4 + message.length);
+      new DataView(frame.buffer).setUint32(0, message.length, false);
+      frame.set(message, 4);
+      const wireMs = Math.ceil(frame.length * 10 * 1000 / 115200);
+      await timed(writer.write(frame), wireMs + 5000);
+      onProgress(message.length, message.length);
+      // USB may buffer the write before the UART finishes shifting the payload.
+      return await timed(readDigest(reader), wireMs + 5000);
     } catch (error) {
       failed = true;
       // An unplugged driver can leave its active write pending indefinitely.
       // Request cancellation, then release the locks even if abort never settles.
       void Promise.allSettled([reader?.cancel(), writer?.abort()]);
-      throw new Error(error.message + " Press Center on the board, then reconnect.");
+      throw new Error(error.message + " Toggle SW0 up then down, then reconnect.");
     } finally {
       reader?.releaseLock();
       writer?.releaseLock();
