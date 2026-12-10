@@ -10,11 +10,14 @@ This is our EC311 final project. It is a hardware implementation of the SHA-256 
 
 How it works:
 PC Host (sha_host.py) ——UART——> uart_wrapper ——> sha256_top ——> sha256 core ——> (32-byte digest block) ——> UART ——> PC Host
+<p align="center">
+  <img width="741" height="421" alt="sha256 drawio (1)" src="https://github.com/user-attachments/assets/99cd5b6d-0e17-423f-b262-05635dc54083" />
+</p>p>
 
 After reviewing documentation about SHA-256 from [NIST FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final), the Secure Hash Standard (SHS), which specifies the cryptographic hash algorithms that generate message digests, we drafted a block diagram that displayed how the hash function works:
 
 <p align="center">
-  <img width="790" height="540" alt="sha256_block_diagram drawio" src="https://github.com/user-attachments/assets/c5369fae-d277-474f-a427-adf22326668b" />
+  <img width="851" height="610" alt="sha256_bd drawio (1)" src="https://github.com/user-attachments/assets/30aa67c6-1e5d-4ba9-aa01-44fa322ce979" />
 </p>
 
 Next, we created a plain reference model in Python (`model/sha256.py`) that was written directly off of NIST's specifications, and checked it against Python's built-in `hashlib`. Alongside it, the trace script `model/gen_trace.py` runs the model on three given messages and records every round's values to (schedule word W, constant K, and the working variables a—h) into `sim/trace_*.hex`. These traces let us check our Verilog round logic one round at a time.
