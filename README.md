@@ -46,7 +46,7 @@ If you already have a clone, run `git switch main` and `git pull --ff-only origi
 3. Connect the board's **PROG/UART** micro-USB port to your computer with a micro-USB data cable and turn the power switch **on**.
 
 ### 3. Program the FPGA
-Use the [prebuilt Nexys A7-100T bitstream](https://github.com/simonhaa/sha-256-cryptographic-hash-function/blob/d2fcb2d36ae350a97a559650bf31db18ad572c79/board/sha256_top.bit), or generate one in Vivado from `src/` with `sha256_top` as the top module and `constraints/Nexys-A7-100T-Master.xdc` as the constraints file.
+Use the [prebuilt Nexys A7-100T bitstream](board/sha256_top.bit), or generate one in Vivado from `src/` with `sha256_top` as the top module and `constraints/Nexys-A7-100T-Master.xdc` as the constraints file.
 1. In Vivado, open **Hardware Manager** → **Open Target** → **Auto Connect**.
 2. Click **Program Device**, select `sha256_top.bit`, and click **Program**.
 3. Close the Hardware Manager so it releases the USB connection.
