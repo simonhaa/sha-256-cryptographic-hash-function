@@ -6,7 +6,7 @@
 
 ## **Project Overview:**
 
-This is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC.
+This is a hardware implementation of the SHA-256 hash function written in Verilog, running on a Nexys A7-100T FPGA. A PC host sends any message over the USB serial link, and the FPGA hashes the message, returning the 32-byte message digest back to the PC. The SHA-256 core compresses a 512-bit block in 66 clock cycles (0.66 μs for 100 MHz), for a throughput of about 394 Mbit/s including byte input (1 byte fed per cycle). End-to-end performance is limited by the 115,200 baud.
 
 **How it works**:
 Hashbench or the Python host sends the message over USB serial. The FPGA computes SHA-256 and returns the 32-byte digest to the same host.
